@@ -54,10 +54,14 @@ struct AIAdventRequestConfiguration {
 		options.contains(.stop) ? [resolvedStopSequence] : nil
 	}
 
+	var responseFormat: OpenAIResponseFormat? {
+		options.contains(.format) && !options.contains(.stop) ? .welcomeSchema : nil
+	}
+
 	func prompt(from basePrompt: String) -> String {
 		var promptParts = [options.contains(.stop) ? stopPrompt : basePrompt]
 
-		if options.contains(.format) {
+		if options.contains(.format) && options.contains(.stop) {
 			promptParts.append("""
 			Response format:
 			Title: <one short title>
@@ -127,7 +131,8 @@ final class AIAdventRequestViewModel: ObservableObject {
 					temperature: configuration.temperature,
 					topP: configuration.topP,
 					maxOutputTokens: configuration.maxOutputTokens,
-					stopSequences: configuration.stopSequences
+					stopSequences: configuration.stopSequences,
+					responseFormat: configuration.responseFormat
 				)
 			)
 			onResponseReceived?(response.text, configuration.title)
