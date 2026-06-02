@@ -47,7 +47,7 @@ struct AIAdventRequestConfiguration {
 	}
 
 	var maxOutputTokens: Int? {
-		options.contains(.length) ? 40 : nil
+		options.contains(.length) ? 60 : nil
 	}
 
 	var stopSequences: [String]? {
@@ -55,35 +55,25 @@ struct AIAdventRequestConfiguration {
 	}
 
 	var responseFormat: OpenAIResponseFormat? {
-		options.contains(.format) && !options.contains(.stop) ? .welcomeSchema : nil
+		options.contains(.format) ? .welcomeSchema : nil
 	}
 
 	func prompt(from basePrompt: String) -> String {
-		var promptParts = [options.contains(.stop) ? stopPrompt : basePrompt]
+		var promptParts = [basePrompt]
 
-		if options.contains(.format) && options.contains(.stop) {
+		if options.contains(.length) {
+			promptParts.append("Length limit: maximum 30 words.")
+		}
+
+		if options.contains(.stop) {
 			promptParts.append("""
-			Response format:
-			Title: <one short title>
-			Bullets:
-			- <first bullet>
-			- <second bullet>
+			Completion rule:
+			After your final sentence, output \(resolvedStopSequence) on a new line.
+			Do not write anything after \(resolvedStopSequence).
 			""")
 		}
 
-		if options.contains(.length) {
-			promptParts.append("Length limit: maximum 60 words.")
-		}
-
 		return promptParts.joined(separator: "\n\n")
-	}
-
-	private var stopPrompt: String {
-		"""
-		Write exactly three short sentences about the AI Advent Challenge.
-		After the third sentence, write \(resolvedStopSequence) on a new line.
-		Do not write anything after \(resolvedStopSequence).
-		"""
 	}
 
 	private var resolvedStopSequence: String {
@@ -151,6 +141,11 @@ final class AIAdventRequestViewModel: ObservableObject {
 		if selectedOptions.contains(option) {
 			selectedOptions.remove(option)
 		} else {
+			if option == .format {
+				selectedOptions.remove(.stop)
+			} else if option == .stop {
+				selectedOptions.remove(.format)
+			}
 			selectedOptions.insert(option)
 		}
 	}
