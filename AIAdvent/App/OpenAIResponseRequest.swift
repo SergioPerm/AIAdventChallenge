@@ -10,6 +10,7 @@ struct OpenAIResponseRequest: NetworkRequest {
 	let topP: Double?
 	let maxOutputTokens: Int?
 	let stopSequences: [String]?
+	let responseFormat: OpenAIResponseFormat?
 
 	var path: String { "/v1/chat/completions" }
 	var method: HTTPMethod { .post }
@@ -32,7 +33,8 @@ struct OpenAIResponseRequest: NetworkRequest {
 				temperature: temperature,
 				topP: topP,
 				maxOutputTokens: maxOutputTokens,
-				stopSequences: stopSequences
+				stopSequences: stopSequences,
+				responseFormat: responseFormat
 			)
 		)
 	}
@@ -46,6 +48,7 @@ private extension OpenAIResponseRequest {
 		let topP: Double?
 		let maxOutputTokens: Int?
 		let stopSequences: [String]?
+		let responseFormat: OpenAIResponseFormat?
 
 		private enum CodingKeys: String, CodingKey {
 			case model
@@ -54,12 +57,81 @@ private extension OpenAIResponseRequest {
 			case topP = "top_p"
 			case maxOutputTokens = "max_completion_tokens"
 			case stopSequences = "stop"
+			case responseFormat = "response_format"
 		}
 	}
 
 	struct Message: Encodable {
 		let role: String
 		let content: String
+	}
+}
+
+struct OpenAIResponseFormat: Encodable {
+	let type: String
+	let jsonSchema: JSONSchema
+
+	private enum CodingKeys: String, CodingKey {
+		case type
+		case jsonSchema = "json_schema"
+	}
+
+	static var welcomeSchema: OpenAIResponseFormat {
+		OpenAIResponseFormat(
+			type: "json_schema",
+			jsonSchema: JSONSchema(
+				name: "welcome_response",
+				strict: true,
+				schema: Schema(
+					type: "object",
+					properties: [
+						"title": Property(type: "string", items: nil, minItems: nil, maxItems: nil),
+						"bullets": Property(
+							type: "array",
+							items: ArrayItem(type: "string"),
+							minItems: 2,
+							maxItems: 2
+						)
+					],
+					required: [
+						"title",
+						"bullets"
+					],
+					additionalProperties: false
+				)
+			)
+		)
+	}
+
+	struct JSONSchema: Encodable {
+		let name: String
+		let strict: Bool
+		let schema: Schema
+	}
+
+	struct Schema: Encodable {
+		let type: String
+		let properties: [String: Property]
+		let required: [String]
+		let additionalProperties: Bool
+
+		private enum CodingKeys: String, CodingKey {
+			case type
+			case properties
+			case required
+			case additionalProperties = "additionalProperties"
+		}
+	}
+
+	struct Property: Encodable {
+		let type: String
+		let items: ArrayItem?
+		let minItems: Int?
+		let maxItems: Int?
+	}
+
+	struct ArrayItem: Encodable {
+		let type: String
 	}
 }
 
