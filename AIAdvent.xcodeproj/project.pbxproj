@@ -3,8 +3,9 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 70;
+	objectVersion = 54;
 	objects = {
+
 /* Begin PBXBuildFile section */
 		8B69E5252D1C147400BAFEF3 /* AlertsDemonstrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B69E5242D1C147400BAFEF3 /* AlertsDemonstrator.swift */; };
 		8B69E52B2D1C716700BAFEF3 /* UtilityDI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B69E52A2D1C716700BAFEF3 /* UtilityDI.swift */; };
@@ -50,6 +51,7 @@
 		B1F5407F2680B50400C48EFB /* StorageDependency.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F5407E2680B50400C48EFB /* StorageDependency.swift */; };
 		B769A0261F3F3E4300A41080 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B769A0251F3F3E4300A41080 /* AppDelegate.swift */; };
 /* End PBXBuildFile section */
+
 /* Begin PBXCopyFilesBuildPhase section */
 		B736FFD3204F3BC1004DCFC2 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
@@ -72,6 +74,7 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		6F15F3752DE9CFD4009E682B /* Utils */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Utils; sourceTree = "<group>"; };
 		6F6363D82E954D07001BE97A /* CommonUIKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = CommonUIKit; sourceTree = "<group>"; };
@@ -128,6 +131,7 @@
 		B769A0311F3F3E4300A41080 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		D7C6E9B921EE67D700AB5ED9 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
+
 /* Begin PBXFrameworksBuildPhase section */
 		B769A01F1F3F3E4300A41080 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
@@ -138,6 +142,7 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
+
 /* Begin PBXGroup section */
 		13B77973B7EE45D5F02C3ACB /* Frameworks */ = {
 			isa = PBXGroup;
@@ -187,28 +192,6 @@
 			path = Utils;
 			sourceTree = "<group>";
 		};
-		B143CF952667A9B40011AC35 /* UI */ = {
-			isa = PBXGroup;
-			children = (
-				A1AD00012F0000000000001C /* AsyncButton.swift */,
-				A1AD00012F0000000000001E /* BackgroundFrameKey.swift */,
-				A1AD00012F00000000000020 /* FlatLabel.swift */,
-				A1AD00012F00000000000022 /* FlatTextField.swift */,
-				A1AD00012F00000000000024 /* InteractivePopNavigationController.swift */,
-				B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */,
-				A1AD00012F00000000000009 /* PresentableHostingVC.swift */,
-				A1AD00012F00000000000026 /* RoundedCornersShape.swift */,
-				A1AD00012F00000000000036 /* SUI */,
-				A1AD00012F0000000000002A /* SUIAnimationCompletedModifier.swift */,
-				A1AD00012F0000000000002C /* SUIBottomSheet.swift */,
-				A1AD00012F0000000000002E /* ShadowedCollectionCell.swift */,
-				A1AD00012F00000000000030 /* TopAlignedLabel.swift */,
-				8BD92F352D181E3300F65BE4 /* UINavigationController+Completion.swift */,
-				A1AD00012F00000000000032 /* View+If.swift */,
-			);
-			path = UI;
-			sourceTree = "<group>";
-		};
 		A1AD00012F00000000000036 /* SUI */ = {
 			isa = PBXGroup;
 			children = (
@@ -245,17 +228,26 @@
 			path = TableView;
 			sourceTree = "<group>";
 		};
-		B182BFE72662A98E001AA997 /* NewApproach */ = {
+		B143CF952667A9B40011AC35 /* UI */ = {
 			isa = PBXGroup;
 			children = (
-				8B03D6702D2172ED0097C93B /* Modules */,
-				8B6EFE122D05EA4000C80904 /* Utils */,
-				B1F5406926806C0B00C48EFB /* App */,
-				B18BB8892664FBC20014D760 /* Common */,
-				B182BFE82662A9F4001AA997 /* Coordinators */,
-				B18BB87C2664D9180014D760 /* Extensions */,
+				A1AD00012F0000000000001C /* AsyncButton.swift */,
+				A1AD00012F0000000000001E /* BackgroundFrameKey.swift */,
+				A1AD00012F00000000000020 /* FlatLabel.swift */,
+				A1AD00012F00000000000022 /* FlatTextField.swift */,
+				A1AD00012F00000000000024 /* InteractivePopNavigationController.swift */,
+				B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */,
+				A1AD00012F00000000000009 /* PresentableHostingVC.swift */,
+				A1AD00012F00000000000026 /* RoundedCornersShape.swift */,
+				A1AD00012F00000000000036 /* SUI */,
+				A1AD00012F0000000000002A /* SUIAnimationCompletedModifier.swift */,
+				A1AD00012F0000000000002C /* SUIBottomSheet.swift */,
+				A1AD00012F0000000000002E /* ShadowedCollectionCell.swift */,
+				A1AD00012F00000000000030 /* TopAlignedLabel.swift */,
+				8BD92F352D181E3300F65BE4 /* UINavigationController+Completion.swift */,
+				A1AD00012F00000000000032 /* View+If.swift */,
 			);
-			path = NewApproach;
+			path = UI;
 			sourceTree = "<group>";
 		};
 		B182BFE82662A9F4001AA997 /* Coordinators */ = {
@@ -353,13 +345,19 @@
 		B769A0241F3F3E4300A41080 /* AIAdvent */ = {
 			isa = PBXGroup;
 			children = (
-				B182BFE72662A98E001AA997 /* NewApproach */,
 				B769A0311F3F3E4300A41080 /* Info.plist */,
+				8B03D6702D2172ED0097C93B /* Modules */,
+				8B6EFE122D05EA4000C80904 /* Utils */,
+				B1F5406926806C0B00C48EFB /* App */,
+				B18BB8892664FBC20014D760 /* Common */,
+				B182BFE82662A9F4001AA997 /* Coordinators */,
+				B18BB87C2664D9180014D760 /* Extensions */,
 			);
 			path = AIAdvent;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
+
 /* Begin PBXNativeTarget section */
 		B769A0211F3F3E4300A41080 /* AIAdvent */ = {
 			isa = PBXNativeTarget;
@@ -375,8 +373,6 @@
 			);
 			dependencies = (
 			);
-			fileSystemSynchronizedGroups = (
-			);
 			name = AIAdvent;
 			packageProductDependencies = (
 				8B6EA3BE2DAD68F2008BBDE5 /* Dependencies */,
@@ -386,6 +382,7 @@
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
+
 /* Begin PBXProject section */
 		B769A01A1F3F3E4300A41080 /* Project object */ = {
 			isa = PBXProject;
@@ -443,6 +440,7 @@
 			);
 		};
 /* End PBXProject section */
+
 /* Begin PBXResourcesBuildPhase section */
 		B769A0201F3F3E4300A41080 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
@@ -453,6 +451,7 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		B769A01E1F3F3E4300A41080 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -503,6 +502,7 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
 /* Begin XCBuildConfiguration section */
 		B769A0321F3F3E4300A41080 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -673,6 +673,7 @@
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
+
 /* Begin XCConfigurationList section */
 		B769A01D1F3F3E4300A41080 /* Build configuration list for PBXProject "AIAdvent" */ = {
 			isa = XCConfigurationList;
@@ -693,6 +694,7 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		8B6EA3BE2DAD68F2008BBDE5 /* Dependencies */ = {
 			isa = XCSwiftPackageProductDependency;
