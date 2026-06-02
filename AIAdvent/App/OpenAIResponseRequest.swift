@@ -6,8 +6,12 @@ struct OpenAIResponseRequest: NetworkRequest {
 
 	let apiKey: String
 	let prompt: String
+	let temperature: Double?
+	let topP: Double?
+	let maxOutputTokens: Int?
+	let stopSequences: [String]?
 
-	var path: String { "/v1/responses" }
+	var path: String { "/v1/chat/completions" }
 	var method: HTTPMethod { .post }
 	var headers: [String: String]? {
 		[
@@ -18,8 +22,17 @@ struct OpenAIResponseRequest: NetworkRequest {
 	var body: Data? {
 		try? JSONEncoder().encode(
 			Body(
-				model: "gpt-5.2",
-				input: prompt
+				model: "gpt-4o-mini",
+				messages: [
+					.init(
+						role: "user",
+						content: prompt
+					)
+				],
+				temperature: temperature,
+				topP: topP,
+				maxOutputTokens: maxOutputTokens,
+				stopSequences: stopSequences
 			)
 		)
 	}
@@ -28,39 +41,45 @@ struct OpenAIResponseRequest: NetworkRequest {
 private extension OpenAIResponseRequest {
 	struct Body: Encodable {
 		let model: String
-		let input: String
+		let messages: [Message]
+		let temperature: Double?
+		let topP: Double?
+		let maxOutputTokens: Int?
+		let stopSequences: [String]?
+
+		private enum CodingKeys: String, CodingKey {
+			case model
+			case messages
+			case temperature
+			case topP = "top_p"
+			case maxOutputTokens = "max_completion_tokens"
+			case stopSequences = "stop"
+		}
+	}
+
+	struct Message: Encodable {
+		let role: String
+		let content: String
 	}
 }
 
 struct OpenAIResponse: Decodable {
-	let output: [OutputItem]?
-	let outputText: String?
+	let choices: [Choice]?
 
 	var text: String {
-		if let outputText, !outputText.isEmpty {
-			return outputText
+		guard let content = choices?.first?.message.content, !content.isEmpty else {
+			return "Empty response"
 		}
-
-		let contentText = output?
-			.flatMap { $0.content ?? [] }
-			.compactMap(\.text)
-			.joined(separator: "\n")
-
-		return contentText?.isEmpty == false ? contentText ?? "" : "Empty response"
-	}
-
-	private enum CodingKeys: String, CodingKey {
-		case output
-		case outputText = "output_text"
+		return content
 	}
 }
 
 extension OpenAIResponse {
-	struct OutputItem: Decodable {
-		let content: [Content]?
+	struct Choice: Decodable {
+		let message: Message
 	}
 
-	struct Content: Decodable {
-		let text: String?
+	struct Message: Decodable {
+		let content: String
 	}
 }
