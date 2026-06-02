@@ -21,8 +21,8 @@ final class MainCoordinator: Coordinator {
 
 		let networkClient: NetworkClient = AppDI.resolve()
 		let viewModel = AIAdventRequestViewModel(networkClient: networkClient)
-		viewModel.onResponseReceived = { [weak self] responseText in
-			self?.showResponse(responseText)
+		viewModel.onResponseReceived = { [weak self] responseText, modeTitle in
+			self?.showResponse(responseText, modeTitle: modeTitle)
 		}
 
 		let rootViewController = PresentableHostingVC(
@@ -37,9 +37,9 @@ final class MainCoordinator: Coordinator {
 		)
 	}
 
-	private func showResponse(_ responseText: String) {
+	private func showResponse(_ responseText: String, modeTitle: String) {
 		let responseViewController = PresentableHostingVC(
-			rootView: ResponseView(responseText: responseText),
+			rootView: ResponseView(responseText: responseText, modeTitle: modeTitle),
 			router: router,
 			presentableControllerViewType: .mainNavigationStack
 		)
