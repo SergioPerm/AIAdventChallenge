@@ -47,7 +47,7 @@ struct AIAdventRequestConfiguration {
 	}
 
 	var maxOutputTokens: Int? {
-		options.contains(.length) ? 40 : nil
+		options.contains(.length) ? 60 : nil
 	}
 
 	var stopSequences: [String]? {
