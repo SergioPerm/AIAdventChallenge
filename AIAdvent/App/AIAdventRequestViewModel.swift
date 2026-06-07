@@ -2,98 +2,81 @@ import Combine
 import Foundation
 import NetworkClient
 
-enum AIAdventRequestOption: String, CaseIterable, Identifiable {
-	case format
-	case length
-	case stop
-	case lowTopP
+enum AIAdventExpert: String, CaseIterable, Identifiable {
+	case analyst
+	case engineer
+	case critic
 
 	var id: String { rawValue }
 
 	var title: String {
 		switch self {
-			case .format:
-				return "Format"
-			case .length:
-				return "Length"
-			case .stop:
-				return "Stop"
-			case .lowTopP:
-				return "Low top_p"
+			case .analyst:
+				return "Аналитик"
+			case .engineer:
+				return "Инженер"
+			case .critic:
+				return "Критик"
 		}
 	}
 }
 
 struct AIAdventRequestConfiguration {
-	let options: Set<AIAdventRequestOption>
-	let stopSequence: String
+	let promptText: String
+	let isStepByStepEnabled: Bool
+	let selectedExperts: Set<AIAdventExpert>
 
 	var title: String {
-		guard !options.isEmpty else {
-			return "Base"
-		}
-		return AIAdventRequestOption.allCases
-			.filter { options.contains($0) }
-			.map(\.title)
-			.joined(separator: " + ")
-	}
+		var enabledOptions: [String] = []
 
-	var temperature: Double? {
-		options.isEmpty ? 1 : 0.7
-	}
-
-	var topP: Double? {
-		options.contains(.lowTopP) ? 0.3 : 1
-	}
-
-	var maxOutputTokens: Int? {
-		options.contains(.length) ? 60 : nil
-	}
-
-	var stopSequences: [String]? {
-		options.contains(.stop) ? [resolvedStopSequence] : nil
-	}
-
-	var responseFormat: OpenAIResponseFormat? {
-		options.contains(.format) ? .welcomeSchema : nil
-	}
-
-	func prompt(from basePrompt: String) -> String {
-		var promptParts = [basePrompt]
-
-		if options.contains(.length) {
-			promptParts.append("Length limit: maximum 30 words.")
+		if isStepByStepEnabled {
+			enabledOptions.append("Пошаговое решение")
 		}
 
-		if options.contains(.stop) {
-			promptParts.append("""
-			Completion rule:
-			After your final sentence, output \(resolvedStopSequence) on a new line.
-			Do not write anything after \(resolvedStopSequence).
-			""")
+		if !selectedExperts.isEmpty {
+			enabledOptions.append("Группа экспертов")
 		}
 
-		return promptParts.joined(separator: "\n\n")
+		return enabledOptions.isEmpty ? "Базовый запрос" : enabledOptions.joined(separator: " + ")
 	}
 
-	private var resolvedStopSequence: String {
-		let trimmedStopSequence = stopSequence.trimmingCharacters(in: .whitespacesAndNewlines)
-		return trimmedStopSequence.isEmpty ? "END" : trimmedStopSequence
+	var prompt: String {
+		var result = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		if isStepByStepEnabled {
+			result += " - решай пошагово!"
+		}
+
+		if !selectedExperts.isEmpty {
+			let experts = AIAdventExpert.allCases
+				.filter { selectedExperts.contains($0) }
+				.map { $0.title.lowercased() }
+				.joined(separator: ", ")
+
+			result += """
+
+
+			Я хочу, чтобы ты использовал группу экспертов: \(experts). Получи решение от каждого выбранного эксперта.
+			"""
+		}
+
+		return result
 	}
 }
 
 @MainActor
 final class AIAdventRequestViewModel: ObservableObject {
 	@Published var apiKey: String = ""
-	@Published var selectedOptions: Set<AIAdventRequestOption> = []
-	@Published var stopSequence: String = "END"
+	@Published var promptText: String = ""
+	@Published var isBaseRequestSelected: Bool = true
+	@Published var isStepByStepEnabled: Bool = false
+	@Published var selectedExperts: Set<AIAdventExpert> = []
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
 	var onResponseReceived: (@MainActor (String, String) -> Void)?
 
 	private let networkClient: NetworkClient
-	private let prompt = "Create a concise welcome message for an AI Advent Challenge app. Keep it friendly and practical."
 
 	init(networkClient: NetworkClient) {
 		self.networkClient = networkClient
@@ -102,11 +85,17 @@ final class AIAdventRequestViewModel: ObservableObject {
 	func requestButtonTapped() async {
 		let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
 		let configuration = AIAdventRequestConfiguration(
-			options: selectedOptions,
-			stopSequence: stopSequence
+			promptText: promptText,
+			isStepByStepEnabled: isStepByStepEnabled,
+			selectedExperts: selectedExperts
 		)
 		guard !key.isEmpty else {
-			errorText = "API key is required"
+			errorText = "Введите API key"
+			return
+		}
+
+		guard !configuration.prompt.isEmpty else {
+			errorText = "Введите промпт"
 			return
 		}
 
@@ -117,12 +106,12 @@ final class AIAdventRequestViewModel: ObservableObject {
 			let response = try await networkClient.makeData(
 				from: OpenAIResponseRequest(
 					apiKey: key,
-					prompt: configuration.prompt(from: prompt),
-					temperature: configuration.temperature,
-					topP: configuration.topP,
-					maxOutputTokens: configuration.maxOutputTokens,
-					stopSequences: configuration.stopSequences,
-					responseFormat: configuration.responseFormat
+					prompt: configuration.prompt,
+					temperature: nil,
+					topP: nil,
+					maxOutputTokens: nil,
+					stopSequences: nil,
+					responseFormat: nil
 				)
 			)
 			onResponseReceived?(response.text, configuration.title)
@@ -133,20 +122,27 @@ final class AIAdventRequestViewModel: ObservableObject {
 		isLoading = false
 	}
 
-	func selectBaseMode() {
-		selectedOptions.removeAll()
+	func selectBaseRequest() {
+		isBaseRequestSelected = true
+		isStepByStepEnabled = false
+		selectedExperts.removeAll()
 	}
 
-	func toggleOption(_ option: AIAdventRequestOption) {
-		if selectedOptions.contains(option) {
-			selectedOptions.remove(option)
+	func toggleStepByStep() {
+		isStepByStepEnabled.toggle()
+		updateBaseRequestSelection()
+	}
+
+	func toggleExpert(_ expert: AIAdventExpert) {
+		if selectedExperts.contains(expert) {
+			selectedExperts.remove(expert)
 		} else {
-			if option == .format {
-				selectedOptions.remove(.stop)
-			} else if option == .stop {
-				selectedOptions.remove(.format)
-			}
-			selectedOptions.insert(option)
+			selectedExperts.insert(expert)
 		}
+		updateBaseRequestSelection()
+	}
+
+	private func updateBaseRequestSelection() {
+		isBaseRequestSelected = !isStepByStepEnabled && selectedExperts.isEmpty
 	}
 }

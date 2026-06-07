@@ -8,48 +8,32 @@ struct AIAdventRequestView: View {
 	}
 
 	var body: some View {
-		VStack {
-			Spacer()
-
+		ScrollView {
 			VStack(spacing: 16) {
-				VStack(spacing: 10) {
-					ModeCheckboxRow(
-						title: "Base",
-						isSelected: viewModel.selectedOptions.isEmpty
-					) {
-						viewModel.selectBaseMode()
-					}
+				VStack(alignment: .leading, spacing: 8) {
+					Text("Промпт")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
 
-					ForEach(AIAdventRequestOption.allCases) { option in
-						if option == .stop {
-							HStack(spacing: 10) {
-								ModeCheckboxRow(
-									title: option.title,
-									isSelected: viewModel.selectedOptions.contains(option)
-								) {
-									viewModel.toggleOption(option)
-								}
+					ZStack(alignment: .topLeading) {
+						TextEditor(text: $viewModel.promptText)
+							.font(.body)
+							.frame(minHeight: 180)
+							.padding(10)
+							.scrollContentBackground(.hidden)
+							.background(Color(.secondarySystemBackground))
+							.clipShape(RoundedRectangle(cornerRadius: 8))
+							.disabled(viewModel.isLoading)
 
-								TextField("Stop word", text: $viewModel.stopSequence)
-									.textInputAutocapitalization(.never)
-									.autocorrectionDisabled()
-									.padding(.horizontal, 10)
-									.frame(width: 110, height: 32)
-									.background(Color(.secondarySystemBackground))
-									.clipShape(RoundedRectangle(cornerRadius: 8))
-									.disabled(viewModel.isLoading)
-							}
-						} else {
-							ModeCheckboxRow(
-								title: option.title,
-								isSelected: viewModel.selectedOptions.contains(option)
-							) {
-								viewModel.toggleOption(option)
-							}
+						if viewModel.promptText.isEmpty {
+							Text("Введите промпт")
+								.foregroundStyle(.secondary)
+								.padding(.horizontal, 16)
+								.padding(.vertical, 18)
+								.allowsHitTesting(false)
 						}
 					}
 				}
-				.disabled(viewModel.isLoading)
 
 				SecureField("API key", text: $viewModel.apiKey)
 					.textInputAutocapitalization(.never)
@@ -59,6 +43,40 @@ struct AIAdventRequestView: View {
 					.frame(height: 48)
 					.background(Color(.secondarySystemBackground))
 					.clipShape(RoundedRectangle(cornerRadius: 8))
+					.disabled(viewModel.isLoading)
+
+				VStack(spacing: 10) {
+					SettingsCheckboxRow(
+						title: "Базовый запрос",
+						isSelected: viewModel.isBaseRequestSelected
+					) {
+						viewModel.selectBaseRequest()
+					}
+
+					SettingsCheckboxRow(
+						title: "Пошаговое решение",
+						isSelected: viewModel.isStepByStepEnabled
+					) {
+						viewModel.toggleStepByStep()
+					}
+
+					VStack(alignment: .leading, spacing: 8) {
+						Text("Группа экспертов")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.frame(maxWidth: .infinity, alignment: .leading)
+
+						ForEach(AIAdventExpert.allCases) { expert in
+							SettingsCheckboxRow(
+								title: expert.title,
+								isSelected: viewModel.selectedExperts.contains(expert)
+							) {
+								viewModel.toggleExpert(expert)
+							}
+						}
+					}
+				}
+				.disabled(viewModel.isLoading)
 
 				Button {
 					Task {
@@ -70,7 +88,7 @@ struct AIAdventRequestView: View {
 							ProgressView()
 								.tint(.white)
 						} else {
-							Text("Request")
+							Text("Отправить")
 								.fontWeight(.semibold)
 						}
 					}
@@ -78,7 +96,11 @@ struct AIAdventRequestView: View {
 					.frame(height: 48)
 				}
 				.buttonStyle(.borderedProminent)
-				.disabled(viewModel.isLoading || viewModel.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+				.disabled(
+					viewModel.isLoading ||
+					viewModel.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+					viewModel.promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+				)
 
 				if let errorText = viewModel.errorText {
 					Text(errorText)
@@ -88,15 +110,15 @@ struct AIAdventRequestView: View {
 				}
 			}
 			.padding(.horizontal, 24)
+			.padding(.vertical, 24)
 			.frame(maxWidth: 420)
-
-			Spacer()
+			.frame(maxWidth: .infinity)
 		}
 		.background(Color(.systemBackground))
 	}
 }
 
-private struct ModeCheckboxRow: View {
+private struct SettingsCheckboxRow: View {
 	let title: String
 	let isSelected: Bool
 	let action: () -> Void
