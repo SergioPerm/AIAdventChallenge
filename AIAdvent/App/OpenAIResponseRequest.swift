@@ -7,10 +7,6 @@ struct OpenAIResponseRequest: NetworkRequest {
 	let apiKey: String
 	let prompt: String
 	let temperature: Double?
-	let topP: Double?
-	let maxOutputTokens: Int?
-	let stopSequences: [String]?
-	let responseFormat: OpenAIResponseFormat?
 
 	var path: String { "/v1/chat/completions" }
 	var method: HTTPMethod { .post }
@@ -30,11 +26,7 @@ struct OpenAIResponseRequest: NetworkRequest {
 						content: prompt
 					)
 				],
-				temperature: temperature,
-				topP: topP,
-				maxOutputTokens: maxOutputTokens,
-				stopSequences: stopSequences,
-				responseFormat: responseFormat
+				temperature: temperature
 			)
 		)
 	}
@@ -45,19 +37,11 @@ private extension OpenAIResponseRequest {
 		let model: String
 		let messages: [Message]
 		let temperature: Double?
-		let topP: Double?
-		let maxOutputTokens: Int?
-		let stopSequences: [String]?
-		let responseFormat: OpenAIResponseFormat?
 
 		private enum CodingKeys: String, CodingKey {
 			case model
 			case messages
 			case temperature
-			case topP = "top_p"
-			case maxOutputTokens = "max_completion_tokens"
-			case stopSequences = "stop"
-			case responseFormat = "response_format"
 		}
 	}
 

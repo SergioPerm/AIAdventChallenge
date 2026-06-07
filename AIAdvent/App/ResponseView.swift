@@ -2,14 +2,9 @@ import SwiftUI
 
 struct ResponseView: View {
 	let responseText: String
-	let modeTitle: String
 
 	var body: some View {
-		VStack(alignment: .leading, spacing: 12) {
-			Text("Mode: \(modeTitle)")
-				.font(.subheadline)
-				.foregroundStyle(.secondary)
-
+		VStack(alignment: .leading) {
 			TextEditor(text: .constant(responseText))
 				.font(.body.monospaced())
 				.padding(12)
