@@ -5,12 +5,33 @@ struct OpenAIResponseRequest: NetworkRequest {
 	typealias ResultType = OpenAIResponse
 
 	let apiKey: String
+	let model: String
 	let prompt: String
 	let temperature: Double?
 	let topP: Double?
 	let maxOutputTokens: Int?
 	let stopSequences: [String]?
 	let responseFormat: OpenAIResponseFormat?
+
+	init(
+		apiKey: String,
+		model: String,
+		prompt: String,
+		temperature: Double? = nil,
+		topP: Double? = nil,
+		maxOutputTokens: Int? = nil,
+		stopSequences: [String]? = nil,
+		responseFormat: OpenAIResponseFormat? = nil
+	) {
+		self.apiKey = apiKey
+		self.model = model
+		self.prompt = prompt
+		self.temperature = temperature
+		self.topP = topP
+		self.maxOutputTokens = maxOutputTokens
+		self.stopSequences = stopSequences
+		self.responseFormat = responseFormat
+	}
 
 	var path: String { "/v1/chat/completions" }
 	var method: HTTPMethod { .post }
@@ -23,7 +44,7 @@ struct OpenAIResponseRequest: NetworkRequest {
 	var body: Data? {
 		try? JSONEncoder().encode(
 			Body(
-				model: "gpt-4o-mini",
+				model: model,
 				messages: [
 					.init(
 						role: "user",
@@ -58,6 +79,17 @@ private extension OpenAIResponseRequest {
 			case maxOutputTokens = "max_completion_tokens"
 			case stopSequences = "stop"
 			case responseFormat = "response_format"
+		}
+
+		func encode(to encoder: Encoder) throws {
+			var container = encoder.container(keyedBy: CodingKeys.self)
+			try container.encode(model, forKey: .model)
+			try container.encode(messages, forKey: .messages)
+			try container.encodeIfPresent(temperature, forKey: .temperature)
+			try container.encodeIfPresent(topP, forKey: .topP)
+			try container.encodeIfPresent(maxOutputTokens, forKey: .maxOutputTokens)
+			try container.encodeIfPresent(stopSequences, forKey: .stopSequences)
+			try container.encodeIfPresent(responseFormat, forKey: .responseFormat)
 		}
 	}
 
@@ -137,6 +169,7 @@ struct OpenAIResponseFormat: Encodable {
 
 struct OpenAIResponse: Decodable {
 	let choices: [Choice]?
+	let usage: Usage?
 
 	var text: String {
 		guard let content = choices?.first?.message.content, !content.isEmpty else {
@@ -153,5 +186,31 @@ extension OpenAIResponse {
 
 	struct Message: Decodable {
 		let content: String
+	}
+
+	struct Usage: Decodable {
+		let inputTokens: Int?
+		let outputTokens: Int?
+		let totalTokens: Int?
+		let promptTokensDetails: PromptTokensDetails?
+
+		var cachedInputTokens: Int? {
+			promptTokensDetails?.cachedTokens
+		}
+
+		private enum CodingKeys: String, CodingKey {
+			case inputTokens = "prompt_tokens"
+			case outputTokens = "completion_tokens"
+			case totalTokens = "total_tokens"
+			case promptTokensDetails = "prompt_tokens_details"
+		}
+	}
+
+	struct PromptTokensDetails: Decodable {
+		let cachedTokens: Int?
+
+		private enum CodingKeys: String, CodingKey {
+			case cachedTokens = "cached_tokens"
+		}
 	}
 }

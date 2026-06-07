@@ -2,6 +2,93 @@ import Combine
 import Foundation
 import NetworkClient
 
+enum AIAdventModel: String, CaseIterable, Identifiable {
+	case simple = "gpt-5.4-nano"
+	case balanced = "gpt-5.4-mini"
+	case advanced = "gpt-5.5"
+
+	var id: String { rawValue }
+
+	var title: String {
+		switch self {
+			case .simple:
+				return "Simple"
+			case .balanced:
+				return "Balanced"
+			case .advanced:
+				return "Advanced"
+		}
+	}
+
+	var subtitle: String {
+		switch self {
+			case .simple:
+				return "gpt-5.4-nano"
+			case .balanced:
+				return "gpt-5.4-mini"
+			case .advanced:
+				return "gpt-5.5"
+		}
+	}
+
+	var pricing: Pricing {
+		switch self {
+			case .simple:
+				return Pricing(input: 0.20, cachedInput: 0.02, output: 1.25)
+			case .balanced:
+				return Pricing(input: 0.75, cachedInput: 0.075, output: 4.50)
+			case .advanced:
+				return Pricing(input: 5.00, cachedInput: 0.50, output: 30.00)
+		}
+	}
+
+	struct Pricing {
+		let input: Double
+		let cachedInput: Double
+		let output: Double
+	}
+}
+
+struct AIAdventResponseMetrics {
+	let responseTime: TimeInterval
+	let inputTokens: Int?
+	let cachedInputTokens: Int?
+	let outputTokens: Int?
+	let totalTokens: Int?
+	let estimatedCost: Double?
+
+	init(
+		responseTime: TimeInterval,
+		usage: OpenAIResponse.Usage?,
+		model: AIAdventModel
+	) {
+		self.responseTime = responseTime
+		inputTokens = usage?.inputTokens
+		cachedInputTokens = usage?.cachedInputTokens
+		outputTokens = usage?.outputTokens
+		totalTokens = usage?.totalTokens
+
+		if let inputTokens = usage?.inputTokens, let outputTokens = usage?.outputTokens {
+			let cachedInputTokens = min(usage?.cachedInputTokens ?? 0, inputTokens)
+			let uncachedInputTokens = max(inputTokens - cachedInputTokens, 0)
+			let pricing = model.pricing
+			estimatedCost = (
+				Double(uncachedInputTokens) * pricing.input +
+				Double(cachedInputTokens) * pricing.cachedInput +
+				Double(outputTokens) * pricing.output
+			) / 1_000_000
+		} else {
+			estimatedCost = nil
+		}
+	}
+}
+
+struct AIAdventResponseResult {
+	let text: String
+	let model: AIAdventModel
+	let metrics: AIAdventResponseMetrics
+}
+
 enum AIAdventRequestOption: String, CaseIterable, Identifiable {
 	case format
 	case length
@@ -85,28 +172,42 @@ struct AIAdventRequestConfiguration {
 @MainActor
 final class AIAdventRequestViewModel: ObservableObject {
 	@Published var apiKey: String = ""
-	@Published var selectedOptions: Set<AIAdventRequestOption> = []
-	@Published var stopSequence: String = "END"
+	@Published var selectedModel: AIAdventModel = .simple
+	@Published var prompt: String
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
-	var onResponseReceived: (@MainActor (String, String) -> Void)?
+	var onResponseReceived: (@MainActor (AIAdventResponseResult) -> Void)?
 
 	private let networkClient: NetworkClient
-	private let prompt = "Create a concise welcome message for an AI Advent Challenge app. Keep it friendly and practical."
+	private let defaultPrompt = """
+	Ты помогаешь оценить качество модели для приложения AI Advent Challenge.
+	Составь практический 7-дневный мини-челлендж для iOS-разработчиков, которые учатся использовать AI API.
+
+	Верни ответ на русском языке с такими точными разделами:
+	1. Короткая концепция
+	2. План по дням
+	3. Критерии оценки
+	4. Риски и как их снизить
+
+	Держи общий объем ответа в пределах 250-350 слов. Сделай план достаточно конкретным, чтобы можно было сравнить ясность, структуру и пользу ответов разных моделей.
+	"""
 
 	init(networkClient: NetworkClient) {
 		self.networkClient = networkClient
+		prompt = defaultPrompt
 	}
 
 	func requestButtonTapped() async {
 		let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-		let configuration = AIAdventRequestConfiguration(
-			options: selectedOptions,
-			stopSequence: stopSequence
-		)
+		let model = selectedModel
+		let prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
 		guard !key.isEmpty else {
 			errorText = "API key is required"
+			return
+		}
+		guard !prompt.isEmpty else {
+			errorText = "Prompt is required"
 			return
 		}
 
@@ -114,39 +215,30 @@ final class AIAdventRequestViewModel: ObservableObject {
 		errorText = nil
 
 		do {
+			let startTime = Date()
 			let response = try await networkClient.makeData(
 				from: OpenAIResponseRequest(
 					apiKey: key,
-					prompt: configuration.prompt(from: prompt),
-					temperature: configuration.temperature,
-					topP: configuration.topP,
-					maxOutputTokens: configuration.maxOutputTokens,
-					stopSequences: configuration.stopSequences,
-					responseFormat: configuration.responseFormat
+					model: model.rawValue,
+					prompt: prompt
 				)
 			)
-			onResponseReceived?(response.text, configuration.title)
+			let metrics = AIAdventResponseMetrics(
+				responseTime: Date().timeIntervalSince(startTime),
+				usage: response.usage,
+				model: model
+			)
+			onResponseReceived?(
+				AIAdventResponseResult(
+					text: response.text,
+					model: model,
+					metrics: metrics
+				)
+			)
 		} catch {
 			errorText = error.localizedDescription
 		}
 
 		isLoading = false
-	}
-
-	func selectBaseMode() {
-		selectedOptions.removeAll()
-	}
-
-	func toggleOption(_ option: AIAdventRequestOption) {
-		if selectedOptions.contains(option) {
-			selectedOptions.remove(option)
-		} else {
-			if option == .format {
-				selectedOptions.remove(.stop)
-			} else if option == .stop {
-				selectedOptions.remove(.format)
-			}
-			selectedOptions.insert(option)
-		}
 	}
 }
