@@ -27,6 +27,15 @@ final class ChatHistoryRepository {
 		}
 	}
 
+	func fetchSummary() throws -> ChatSummary? {
+		try store.reader.read { db in
+			try ChatSummaryRecord
+				.order(Column("updatedAt").desc)
+				.fetchOne(db)
+				.flatMap(ChatSummary.init(record:))
+		}
+	}
+
 	func saveMessage(_ message: ChatMessage) throws {
 		try store.writer.write { db in
 			try ChatMessageRecord(message: message).insert(db)
@@ -39,10 +48,18 @@ final class ChatHistoryRepository {
 		}
 	}
 
+	func saveSummary(_ summary: ChatSummary) throws {
+		try store.writer.write { db in
+			_ = try ChatSummaryRecord.deleteAll(db)
+			try ChatSummaryRecord(summary: summary).insert(db)
+		}
+	}
+
 	func deleteAll() throws {
 		try store.writer.write { db in
 			_ = try ChatMessageRecord.deleteAll(db)
 			_ = try ChatUsageMetricsRecord.deleteAll(db)
+			_ = try ChatSummaryRecord.deleteAll(db)
 		}
 	}
 }
@@ -87,6 +104,24 @@ private struct ChatUsageMetricsRecord: Codable, FetchableRecord, PersistableReco
 	}
 }
 
+private struct ChatSummaryRecord: Codable, FetchableRecord, PersistableRecord {
+	static let databaseTableName = "chat_summaries"
+
+	let id: String
+	let text: String
+	let coveredMessageCount: Int
+	let createdAt: TimeInterval
+	let updatedAt: TimeInterval
+
+	init(summary: ChatSummary) {
+		id = summary.id
+		text = summary.text
+		coveredMessageCount = summary.coveredMessageCount
+		createdAt = summary.createdAt.timeIntervalSince1970
+		updatedAt = summary.updatedAt.timeIntervalSince1970
+	}
+}
+
 private extension ChatMessage {
 	init?(record: ChatMessageRecord) {
 		guard let role = ChatMessageRole(rawValue: record.role) else {
@@ -98,6 +133,18 @@ private extension ChatMessage {
 			role: role,
 			text: record.text,
 			createdAt: Date(timeIntervalSince1970: record.createdAt)
+		)
+	}
+}
+
+private extension ChatSummary {
+	init?(record: ChatSummaryRecord) {
+		self.init(
+			id: record.id,
+			text: record.text,
+			coveredMessageCount: record.coveredMessageCount,
+			createdAt: Date(timeIntervalSince1970: record.createdAt),
+			updatedAt: Date(timeIntervalSince1970: record.updatedAt)
 		)
 	}
 }

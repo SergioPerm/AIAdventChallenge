@@ -77,6 +77,15 @@ private extension AIAdventRequestView {
 				.disabled(viewModel.isLoading)
 			}
 
+			Picker("Context", selection: $viewModel.contextMode) {
+				ForEach(ChatContextMode.allCases) { mode in
+					Text(mode.title)
+						.tag(mode)
+				}
+			}
+			.pickerStyle(.segmented)
+			.disabled(viewModel.isLoading)
+
 			SecureField("API key", text: $viewModel.apiKey)
 				.textInputAutocapitalization(.never)
 				.autocorrectionDisabled()
@@ -105,6 +114,12 @@ private extension AIAdventRequestView {
 				MetricColumn(title: "Dialog total", value: accumulatedTokensText)
 				MetricColumn(title: "Cost", value: accumulatedCostText)
 				MetricColumn(title: "Context", value: contextText)
+			}
+
+			HStack(spacing: 12) {
+				MetricColumn(title: "Mode", value: viewModel.contextMode.title)
+				MetricColumn(title: "Summary", value: summaryText)
+				MetricColumn(title: "Recent", value: recentMessagesText)
 			}
 
 			if let warningText = viewModel.usageSummary.contextWarningText {
@@ -203,6 +218,23 @@ private extension AIAdventRequestView {
 
 		let percent = Double(inputTokens) / Double(lastMetrics.model.contextLimit) * 100
 		return String(format: "%.1f%%", percent)
+	}
+
+	var summaryText: String {
+		guard let chatSummary = viewModel.chatSummary else {
+			return "-"
+		}
+
+		return "\(chatSummary.coveredMessageCount) msgs"
+	}
+
+	var recentMessagesText: String {
+		switch viewModel.contextMode {
+			case .fullHistory:
+				return "all"
+			case .summarized:
+				return "last 5"
+		}
 	}
 
 	func tokenText(_ value: Int?) -> String {

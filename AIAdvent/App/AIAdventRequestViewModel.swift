@@ -5,9 +5,11 @@ import Foundation
 final class AIAdventRequestViewModel: ObservableObject {
 	@Published var apiKey: String = ""
 	@Published var selectedModel: AIAdventModel = .simple
+	@Published var contextMode: ChatContextMode = .fullHistory
 	@Published var inputText: String = ""
 	@Published private(set) var messages: [ChatMessage] = []
 	@Published private(set) var usageSummary: ChatUsageSummary = .empty
+	@Published private(set) var chatSummary: ChatSummary?
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
@@ -31,7 +33,8 @@ final class AIAdventRequestViewModel: ObservableObject {
 		await agent.send(
 			text,
 			apiKey: apiKey,
-			model: selectedModel
+			model: selectedModel,
+			contextMode: contextMode
 		)
 	}
 
@@ -45,6 +48,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 		agent.$usageSummary
 			.assign(to: &$usageSummary)
+
+		agent.$chatSummary
+			.assign(to: &$chatSummary)
 
 		agent.$isLoading
 			.assign(to: &$isLoading)
