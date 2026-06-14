@@ -36,7 +36,16 @@ extension StockPersistentStore: PersistentStore {
 
 	public func migrateIfNeeded() {
 		do {
-			try DatabaseMigrator().migrate(pool)
+			var migrator = DatabaseMigrator()
+			migrator.registerMigration("createChatMessages") { db in
+				try db.create(table: "chat_messages", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("role", .text).notNull()
+					table.column("text", .text).notNull()
+					table.column("createdAt", .double).notNull()
+				}
+			}
+			try migrator.migrate(pool)
 		} catch {
 			assertionFailure("DB migrate error: \(error)")
 		}

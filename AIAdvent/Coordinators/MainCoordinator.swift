@@ -1,5 +1,6 @@
 import DI
 import NetworkClient
+import PersistentStore
 import UIKit
 import SwiftUI
 
@@ -20,10 +21,13 @@ final class MainCoordinator: Coordinator {
 		self.finishFlowCompletion = finishCompletion
 
 		let networkClient: NetworkClient = AppDI.resolve()
-		let viewModel = AIAdventRequestViewModel(networkClient: networkClient)
-		viewModel.onResponseReceived = { [weak self] responseText, modeTitle in
-			self?.showResponse(responseText, modeTitle: modeTitle)
-		}
+		let store: PersistentStore = AppDI.resolve()
+		let historyRepository = ChatHistoryRepository(store: store)
+		let agent = Agent(
+			networkClient: networkClient,
+			historyRepository: historyRepository
+		)
+		let viewModel = AIAdventRequestViewModel(agent: agent)
 
 		let rootViewController = PresentableHostingVC(
 			rootView: AIAdventRequestView(viewModel: viewModel),
@@ -34,19 +38,6 @@ final class MainCoordinator: Coordinator {
 			vc: rootViewController,
 			withBackBtn: false,
 			animated: false
-		)
-	}
-
-	private func showResponse(_ responseText: String, modeTitle: String) {
-		let responseViewController = PresentableHostingVC(
-			rootView: ResponseView(responseText: responseText, modeTitle: modeTitle),
-			router: router,
-			presentableControllerViewType: .mainNavigationStack
-		)
-		presentScreen(
-			vc: responseViewController,
-			withBackBtn: false,
-			animated: true
 		)
 	}
 }
