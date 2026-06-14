@@ -4,8 +4,10 @@ import Foundation
 @MainActor
 final class AIAdventRequestViewModel: ObservableObject {
 	@Published var apiKey: String = ""
+	@Published var selectedModel: AIAdventModel = .simple
 	@Published var inputText: String = ""
 	@Published private(set) var messages: [ChatMessage] = []
+	@Published private(set) var usageSummary: ChatUsageSummary = .empty
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
@@ -26,12 +28,23 @@ final class AIAdventRequestViewModel: ObservableObject {
 	func sendButtonTapped() async {
 		let text = inputText
 		inputText = ""
-		await agent.send(text, apiKey: apiKey)
+		await agent.send(
+			text,
+			apiKey: apiKey,
+			model: selectedModel
+		)
+	}
+
+	func clearHistoryButtonTapped() {
+		agent.clearHistory()
 	}
 
 	private func bindAgent() {
 		agent.$messages
 			.assign(to: &$messages)
+
+		agent.$usageSummary
+			.assign(to: &$usageSummary)
 
 		agent.$isLoading
 			.assign(to: &$isLoading)

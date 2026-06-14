@@ -45,6 +45,18 @@ extension StockPersistentStore: PersistentStore {
 					table.column("createdAt", .double).notNull()
 				}
 			}
+			migrator.registerMigration("createChatUsageMetrics") { db in
+				try db.create(table: "chat_usage_metrics", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("model", .text).notNull()
+					table.column("inputTokens", .integer)
+					table.column("cachedInputTokens", .integer)
+					table.column("outputTokens", .integer)
+					table.column("totalTokens", .integer)
+					table.column("estimatedCost", .double)
+					table.column("createdAt", .double).notNull()
+				}
+			}
 			try migrator.migrate(pool)
 		} catch {
 			assertionFailure("DB migrate error: \(error)")
