@@ -45,6 +45,11 @@ extension StockPersistentStore: PersistentStore {
 					table.column("createdAt", .double).notNull()
 				}
 			}
+			migrator.registerMigration("addBranchIDToChatMessages") { db in
+				try db.alter(table: "chat_messages") { table in
+					table.add(column: "branchID", .text).notNull().defaults(to: "main")
+				}
+			}
 			migrator.registerMigration("createChatUsageMetrics") { db in
 				try db.create(table: "chat_usage_metrics", ifNotExists: true) { table in
 					table.column("id", .text).primaryKey()
@@ -64,6 +69,21 @@ extension StockPersistentStore: PersistentStore {
 					table.column("coveredMessageCount", .integer).notNull()
 					table.column("createdAt", .double).notNull()
 					table.column("updatedAt", .double).notNull()
+				}
+			}
+			migrator.registerMigration("createStickyFactsAndBranches") { db in
+				try db.create(table: "chat_facts", ifNotExists: true) { table in
+					table.column("key", .text).primaryKey()
+					table.column("value", .text).notNull()
+					table.column("updatedAt", .double).notNull()
+				}
+
+				try db.create(table: "chat_branches", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("title", .text).notNull()
+					table.column("checkpointMessageID", .text)
+					table.column("parentBranchID", .text)
+					table.column("createdAt", .double).notNull()
 				}
 			}
 			try migrator.migrate(pool)

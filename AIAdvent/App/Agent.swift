@@ -6,7 +6,10 @@ import NetworkClient
 final class Agent: ObservableObject {
 	@Published private(set) var messages: [ChatMessage] = []
 	@Published private(set) var usageSummary: ChatUsageSummary = .empty
-	@Published private(set) var chatSummary: ChatSummary?
+	@Published private(set) var stickyFacts: [StickyFact] = []
+	@Published private(set) var branches: [ChatBranch] = [.main]
+	@Published private(set) var activeBranchID = ChatBranch.mainID
+	@Published private(set) var checkpointMessageID: String?
 	@Published private(set) var isLoading = false
 	@Published private(set) var errorText: String?
 
@@ -25,10 +28,12 @@ final class Agent: ObservableObject {
 
 	func loadHistory() {
 		do {
-			messages = try historyRepository.fetchMessages()
+			try historyRepository.ensureMainBranch()
+			branches = try historyRepository.fetchBranches()
+			messages = try historyRepository.fetchMessages(branchID: activeBranchID)
 			usageMetrics = try historyRepository.fetchUsageMetrics()
 			usageSummary = ChatUsageSummary(metrics: usageMetrics)
-			chatSummary = try historyRepository.fetchSummary()
+			stickyFacts = try historyRepository.fetchFacts()
 		} catch {
 			errorText = error.localizedDescription
 		}
@@ -38,7 +43,7 @@ final class Agent: ObservableObject {
 		_ text: String,
 		apiKey: String,
 		model: AIAdventModel,
-		contextMode: ChatContextMode
+		strategy: ContextStrategy
 	) async {
 		let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
 		let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -53,16 +58,24 @@ final class Agent: ObservableObject {
 		}
 
 		errorText = nil
-		let userMessage = ChatMessage(role: .user, text: trimmedText)
+		let userMessage = ChatMessage(
+			role: .user,
+			text: trimmedText,
+			branchID: activeBranchID
+		)
 		appendAndSave(userMessage)
 		isLoading = true
 
 		do {
-			let requestMessages = try await makeRequestMessages(
-				apiKey: key,
-				model: model,
-				contextMode: contextMode
-			)
+			if strategy == .stickyFacts {
+				try await updateStickyFacts(
+					apiKey: key,
+					model: model,
+					userMessage: userMessage
+				)
+			}
+
+			let requestMessages = makeRequestMessages(strategy: strategy)
 			let response = try await networkClient.makeData(
 				from: OpenAIResponseRequest(
 					apiKey: key,
@@ -72,7 +85,8 @@ final class Agent: ObservableObject {
 			)
 			let assistantMessage = ChatMessage(
 				role: .assistant,
-				text: response.text
+				text: response.text,
+				branchID: activeBranchID
 			)
 			appendAndSave(assistantMessage)
 
@@ -91,11 +105,67 @@ final class Agent: ObservableObject {
 	func clearHistory() {
 		do {
 			try historyRepository.deleteAll()
+			try historyRepository.ensureMainBranch()
 			messages = []
 			usageMetrics = []
 			usageSummary = .empty
-			chatSummary = nil
+			stickyFacts = []
+			branches = [.main]
+			activeBranchID = ChatBranch.mainID
+			checkpointMessageID = nil
 			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func setActiveBranch(_ branchID: String) {
+		guard activeBranchID != branchID else {
+			return
+		}
+
+		activeBranchID = branchID
+		checkpointMessageID = nil
+
+		do {
+			messages = try historyRepository.fetchMessages(branchID: branchID)
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func saveCheckpoint() {
+		checkpointMessageID = messages.last?.id
+	}
+
+	func createBranchesFromCheckpoint() {
+		guard let checkpointMessageID else {
+			return
+		}
+
+		do {
+			let branchA = ChatBranch(
+				title: "Branch A",
+				checkpointMessageID: checkpointMessageID,
+				parentBranchID: activeBranchID
+			)
+			let branchB = ChatBranch(
+				title: "Branch B",
+				checkpointMessageID: checkpointMessageID,
+				parentBranchID: activeBranchID
+			)
+			try historyRepository.createBranch(
+				branchA,
+				from: activeBranchID,
+				through: checkpointMessageID
+			)
+			try historyRepository.createBranch(
+				branchB,
+				from: activeBranchID,
+				through: checkpointMessageID
+			)
+			branches = try historyRepository.fetchBranches()
+			setActiveBranch(branchA.id)
 		} catch {
 			errorText = error.localizedDescription
 		}
@@ -122,22 +192,13 @@ final class Agent: ObservableObject {
 		}
 	}
 
-	private func makeRequestMessages(
-		apiKey: String,
-		model: AIAdventModel,
-		contextMode: ChatContextMode
-	) async throws -> [OpenAIChatMessage] {
-		switch contextMode {
-			case .fullHistory:
-				return messages.map(OpenAIChatMessage.init(message:))
-			case .summarized:
-				let summary = try await updateSummaryIfNeeded(
-					apiKey: apiKey,
-					model: model
-				)
+	private func makeRequestMessages(strategy: ContextStrategy) -> [OpenAIChatMessage] {
+		switch strategy {
+			case .slidingWindow:
+				return messages.suffix(lastMessagesCount).map(OpenAIChatMessage.init(message:))
+			case .stickyFacts:
 				let recentMessages = messages.suffix(lastMessagesCount).map(OpenAIChatMessage.init(message:))
-
-				guard let summary, !summary.text.isEmpty else {
+				guard !stickyFacts.isEmpty else {
 					return recentMessages
 				}
 
@@ -145,75 +206,21 @@ final class Agent: ObservableObject {
 					OpenAIChatMessage(
 						role: "system",
 						content: """
-						Use this summary as prior conversation context. It replaces older chat messages:
-						\(summary.text)
+						Known sticky facts from previous conversation:
+						\(factsText)
 						"""
 					)
 				] + recentMessages
+			case .branching:
+				return messages.map(OpenAIChatMessage.init(message:))
 		}
 	}
 
-	private func updateSummaryIfNeeded(
-		apiKey: String,
-		model: AIAdventModel
-	) async throws -> ChatSummary? {
-		let summaryCutoff = max(messages.count - lastMessagesCount, 0)
-		guard summaryCutoff > 0 else {
-			return chatSummary
-		}
-
-		let coveredMessageCount = min(chatSummary?.coveredMessageCount ?? 0, summaryCutoff)
-		guard coveredMessageCount < summaryCutoff else {
-			return chatSummary
-		}
-
-		let messagesToSummarize = Array(messages[coveredMessageCount..<summaryCutoff])
-		let summaryText = try await requestSummary(
-			apiKey: apiKey,
-			model: model,
-			previousSummary: chatSummary?.text,
-			messages: messagesToSummarize
-		)
-		let summary = ChatSummary(
-			id: chatSummary?.id ?? UUID().uuidString,
-			text: summaryText,
-			coveredMessageCount: summaryCutoff,
-			createdAt: chatSummary?.createdAt ?? Date()
-		)
-		try historyRepository.saveSummary(summary)
-		chatSummary = summary
-		return summary
-	}
-
-	private func requestSummary(
+	private func updateStickyFacts(
 		apiKey: String,
 		model: AIAdventModel,
-		previousSummary: String?,
-		messages: [ChatMessage]
-	) async throws -> String {
-		var promptParts: [String] = [
-			"""
-			Summarize the conversation context for future LLM requests.
-			Keep facts, user preferences, decisions, unresolved tasks, and constraints.
-			Do not add new facts. Keep it concise but useful.
-			"""
-		]
-
-		if let previousSummary, !previousSummary.isEmpty {
-			promptParts.append("""
-			Previous summary:
-			\(previousSummary)
-			""")
-		}
-
-		let newMessages = messages
-			.map { "\($0.role.rawValue): \($0.text)" }
-			.joined(separator: "\n\n")
-		promptParts.append("""
-		New messages to fold into the summary:
-		\(newMessages)
-		""")
-
+		userMessage: ChatMessage
+	) async throws {
 		let response = try await networkClient.makeData(
 			from: OpenAIResponseRequest(
 				apiKey: apiKey,
@@ -221,7 +228,18 @@ final class Agent: ObservableObject {
 				messages: [
 					OpenAIChatMessage(
 						role: "user",
-						content: promptParts.joined(separator: "\n\n")
+						content: """
+						Update sticky key-value memory from the latest user message.
+						Return only a JSON object with string keys and string values.
+						Keep important goal, constraints, preferences, decisions, agreements, names, and project facts.
+						Do not include unimportant temporary wording.
+
+						Existing facts:
+						\(factsText.isEmpty ? "{}" : factsText)
+
+						Latest user message:
+						\(userMessage.text)
+						"""
 					)
 				]
 			)
@@ -232,7 +250,68 @@ final class Agent: ObservableObject {
 				usage: response.usage
 			)
 		)
-		return response.text
+
+		let updatedFacts = parseFacts(from: response.text)
+		guard !updatedFacts.isEmpty else {
+			return
+		}
+
+		let currentFactsByKey = Dictionary(
+			uniqueKeysWithValues: stickyFacts.map { ($0.key, $0) }
+		)
+		let mergedFacts = updatedFacts.map { key, value in
+			StickyFact(
+				key: key,
+				value: value,
+				updatedAt: Date()
+			)
+		}
+		let untouchedFacts = currentFactsByKey
+			.filter { key, _ in updatedFacts[key] == nil }
+			.map(\.value)
+		let facts = (untouchedFacts + mergedFacts)
+			.sorted { $0.key < $1.key }
+		try historyRepository.saveFacts(facts)
+		stickyFacts = facts
+	}
+
+	private var factsText: String {
+		stickyFacts
+			.map { "\($0.key): \($0.value)" }
+			.joined(separator: "\n")
+	}
+
+	private func parseFacts(from text: String) -> [String: String] {
+		let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+		let jsonText: String
+
+		if let startIndex = trimmed.firstIndex(of: "{"),
+		   let endIndex = trimmed.lastIndex(of: "}") {
+			jsonText = String(trimmed[startIndex...endIndex])
+		} else {
+			jsonText = trimmed
+		}
+
+		guard let data = jsonText.data(using: .utf8),
+			  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+			return [:]
+		}
+
+		return object.reduce(into: [:]) { result, item in
+			let key = item.key.trimmingCharacters(in: .whitespacesAndNewlines)
+			let value: String
+
+			if let stringValue = item.value as? String {
+				value = stringValue
+			} else {
+				value = String(describing: item.value)
+			}
+
+			let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
+			if !key.isEmpty, !trimmedValue.isEmpty {
+				result[key] = trimmedValue
+			}
+		}
 	}
 }
 

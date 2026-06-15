@@ -9,9 +9,10 @@ final class ChatHistoryRepository {
 		self.store = store
 	}
 
-	func fetchMessages() throws -> [ChatMessage] {
+	func fetchMessages(branchID: String = ChatBranch.mainID) throws -> [ChatMessage] {
 		try store.reader.read { db in
 			try ChatMessageRecord
+				.filter(Column("branchID") == branchID)
 				.order(Column("createdAt"), Column("id"))
 				.fetchAll(db)
 				.compactMap(ChatMessage.init(record:))
@@ -27,12 +28,31 @@ final class ChatHistoryRepository {
 		}
 	}
 
-	func fetchSummary() throws -> ChatSummary? {
+	func fetchFacts() throws -> [StickyFact] {
 		try store.reader.read { db in
-			try ChatSummaryRecord
-				.order(Column("updatedAt").desc)
-				.fetchOne(db)
-				.flatMap(ChatSummary.init(record:))
+			try StickyFactRecord
+				.order(Column("key"))
+				.fetchAll(db)
+				.map(StickyFact.init(record:))
+		}
+	}
+
+	func fetchBranches() throws -> [ChatBranch] {
+		try store.reader.read { db in
+			let branches = try ChatBranchRecord
+				.order(Column("createdAt"), Column("id"))
+				.fetchAll(db)
+				.map(ChatBranch.init(record:))
+
+			return branches.isEmpty ? [.main] : branches
+		}
+	}
+
+	func ensureMainBranch() throws {
+		try store.writer.write { db in
+			if try ChatBranchRecord.fetchOne(db, key: ChatBranch.mainID) == nil {
+				try ChatBranchRecord(branch: .main).insert(db)
+			}
 		}
 	}
 
@@ -48,10 +68,43 @@ final class ChatHistoryRepository {
 		}
 	}
 
-	func saveSummary(_ summary: ChatSummary) throws {
+	func saveFacts(_ facts: [StickyFact]) throws {
 		try store.writer.write { db in
-			_ = try ChatSummaryRecord.deleteAll(db)
-			try ChatSummaryRecord(summary: summary).insert(db)
+			for fact in facts {
+				try StickyFactRecord(fact: fact).save(db)
+			}
+		}
+	}
+
+	func saveBranch(_ branch: ChatBranch) throws {
+		try store.writer.write { db in
+			try ChatBranchRecord(branch: branch).save(db)
+		}
+	}
+
+	func createBranch(
+		_ branch: ChatBranch,
+		from sourceBranchID: String,
+		through checkpointMessageID: String
+	) throws {
+		try store.writer.write { db in
+			try ChatBranchRecord(branch: branch).save(db)
+			let sourceRecords = try ChatMessageRecord
+				.filter(Column("branchID") == sourceBranchID)
+				.order(Column("createdAt"), Column("id"))
+				.fetchAll(db)
+
+			for record in sourceRecords {
+				let copiedRecord = record.copy(
+					id: UUID().uuidString,
+					branchID: branch.id
+				)
+				try copiedRecord.insert(db)
+
+				if record.id == checkpointMessageID {
+					break
+				}
+			}
 		}
 	}
 
@@ -59,7 +112,9 @@ final class ChatHistoryRepository {
 		try store.writer.write { db in
 			_ = try ChatMessageRecord.deleteAll(db)
 			_ = try ChatUsageMetricsRecord.deleteAll(db)
-			_ = try ChatSummaryRecord.deleteAll(db)
+			try db.execute(sql: "DELETE FROM chat_summaries")
+			_ = try StickyFactRecord.deleteAll(db)
+			_ = try ChatBranchRecord.deleteAll(db)
 		}
 	}
 }
@@ -70,13 +125,39 @@ private struct ChatMessageRecord: Codable, FetchableRecord, PersistableRecord {
 	let id: String
 	let role: String
 	let text: String
+	let branchID: String
 	let createdAt: TimeInterval
 
 	init(message: ChatMessage) {
 		id = message.id
 		role = message.role.rawValue
 		text = message.text
+		branchID = message.branchID
 		createdAt = message.createdAt.timeIntervalSince1970
+	}
+
+	func copy(id: String, branchID: String) -> ChatMessageRecord {
+		ChatMessageRecord(
+			id: id,
+			role: role,
+			text: text,
+			branchID: branchID,
+			createdAt: createdAt
+		)
+	}
+
+	private init(
+		id: String,
+		role: String,
+		text: String,
+		branchID: String,
+		createdAt: TimeInterval
+	) {
+		self.id = id
+		self.role = role
+		self.text = text
+		self.branchID = branchID
+		self.createdAt = createdAt
 	}
 }
 
@@ -104,21 +185,35 @@ private struct ChatUsageMetricsRecord: Codable, FetchableRecord, PersistableReco
 	}
 }
 
-private struct ChatSummaryRecord: Codable, FetchableRecord, PersistableRecord {
-	static let databaseTableName = "chat_summaries"
+private struct StickyFactRecord: Codable, FetchableRecord, PersistableRecord {
+	static let databaseTableName = "chat_facts"
 
-	let id: String
-	let text: String
-	let coveredMessageCount: Int
-	let createdAt: TimeInterval
+	let key: String
+	let value: String
 	let updatedAt: TimeInterval
 
-	init(summary: ChatSummary) {
-		id = summary.id
-		text = summary.text
-		coveredMessageCount = summary.coveredMessageCount
-		createdAt = summary.createdAt.timeIntervalSince1970
-		updatedAt = summary.updatedAt.timeIntervalSince1970
+	init(fact: StickyFact) {
+		key = fact.key
+		value = fact.value
+		updatedAt = fact.updatedAt.timeIntervalSince1970
+	}
+}
+
+private struct ChatBranchRecord: Codable, FetchableRecord, PersistableRecord {
+	static let databaseTableName = "chat_branches"
+
+	let id: String
+	let title: String
+	let checkpointMessageID: String?
+	let parentBranchID: String?
+	let createdAt: TimeInterval
+
+	init(branch: ChatBranch) {
+		id = branch.id
+		title = branch.title
+		checkpointMessageID = branch.checkpointMessageID
+		parentBranchID = branch.parentBranchID
+		createdAt = branch.createdAt.timeIntervalSince1970
 	}
 }
 
@@ -132,19 +227,30 @@ private extension ChatMessage {
 			id: record.id,
 			role: role,
 			text: record.text,
+			branchID: record.branchID,
 			createdAt: Date(timeIntervalSince1970: record.createdAt)
 		)
 	}
 }
 
-private extension ChatSummary {
-	init?(record: ChatSummaryRecord) {
+private extension StickyFact {
+	init(record: StickyFactRecord) {
+		self.init(
+			key: record.key,
+			value: record.value,
+			updatedAt: Date(timeIntervalSince1970: record.updatedAt)
+		)
+	}
+}
+
+private extension ChatBranch {
+	init(record: ChatBranchRecord) {
 		self.init(
 			id: record.id,
-			text: record.text,
-			coveredMessageCount: record.coveredMessageCount,
-			createdAt: Date(timeIntervalSince1970: record.createdAt),
-			updatedAt: Date(timeIntervalSince1970: record.updatedAt)
+			title: record.title,
+			checkpointMessageID: record.checkpointMessageID,
+			parentBranchID: record.parentBranchID,
+			createdAt: Date(timeIntervalSince1970: record.createdAt)
 		)
 	}
 }

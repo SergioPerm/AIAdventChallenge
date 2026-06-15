@@ -77,14 +77,18 @@ private extension AIAdventRequestView {
 				.disabled(viewModel.isLoading)
 			}
 
-			Picker("Context", selection: $viewModel.contextMode) {
-				ForEach(ChatContextMode.allCases) { mode in
-					Text(mode.title)
-						.tag(mode)
+			Picker("Strategy", selection: $viewModel.contextStrategy) {
+				ForEach(ContextStrategy.allCases) { strategy in
+					Text(strategy.title)
+						.tag(strategy)
 				}
 			}
 			.pickerStyle(.segmented)
 			.disabled(viewModel.isLoading)
+
+			if viewModel.contextStrategy == .branching {
+				branchControls
+			}
 
 			SecureField("API key", text: $viewModel.apiKey)
 				.textInputAutocapitalization(.never)
@@ -117,9 +121,9 @@ private extension AIAdventRequestView {
 			}
 
 			HStack(spacing: 12) {
-				MetricColumn(title: "Mode", value: viewModel.contextMode.title)
-				MetricColumn(title: "Summary", value: summaryText)
-				MetricColumn(title: "Recent", value: recentMessagesText)
+				MetricColumn(title: "Strategy", value: viewModel.contextStrategy.title)
+				MetricColumn(title: "Memory", value: memoryText)
+				MetricColumn(title: "Context", value: strategyContextText)
 			}
 
 			if let warningText = viewModel.usageSummary.contextWarningText {
@@ -134,6 +138,45 @@ private extension AIAdventRequestView {
 		.background(Color(.secondarySystemBackground))
 		.overlay(alignment: .bottom) {
 			Divider()
+		}
+	}
+
+	var branchControls: some View {
+		HStack(spacing: 8) {
+			Picker(
+				"Branch",
+				selection: Binding(
+					get: { viewModel.activeBranchID },
+					set: { viewModel.selectBranch($0) }
+				)
+			) {
+				ForEach(viewModel.branches) { branch in
+					Text(branch.title)
+						.tag(branch.id)
+				}
+			}
+			.pickerStyle(.menu)
+			.disabled(viewModel.isLoading)
+
+			Button {
+				viewModel.saveCheckpointButtonTapped()
+			} label: {
+				Image(systemName: "mappin.and.ellipse")
+					.imageScale(.medium)
+					.frame(width: 32, height: 32)
+			}
+			.buttonStyle(.bordered)
+			.disabled(viewModel.isLoading || viewModel.messages.isEmpty)
+
+			Button {
+				viewModel.createBranchesButtonTapped()
+			} label: {
+				Image(systemName: "arrow.triangle.branch")
+					.imageScale(.medium)
+					.frame(width: 32, height: 32)
+			}
+			.buttonStyle(.bordered)
+			.disabled(viewModel.isLoading || viewModel.checkpointMessageID == nil)
 		}
 	}
 
@@ -220,21 +263,30 @@ private extension AIAdventRequestView {
 		return String(format: "%.1f%%", percent)
 	}
 
-	var summaryText: String {
-		guard let chatSummary = viewModel.chatSummary else {
-			return "-"
+	var memoryText: String {
+		switch viewModel.contextStrategy {
+			case .slidingWindow:
+				return "-"
+			case .stickyFacts:
+				return "\(viewModel.stickyFacts.count) facts"
+			case .branching:
+				return activeBranchTitle
 		}
-
-		return "\(chatSummary.coveredMessageCount) msgs"
 	}
 
-	var recentMessagesText: String {
-		switch viewModel.contextMode {
-			case .fullHistory:
-				return "all"
-			case .summarized:
+	var strategyContextText: String {
+		switch viewModel.contextStrategy {
+			case .slidingWindow:
 				return "last 5"
+			case .stickyFacts:
+				return "facts + 5"
+			case .branching:
+				return "branch"
 		}
+	}
+
+	var activeBranchTitle: String {
+		viewModel.branches.first { $0.id == viewModel.activeBranchID }?.title ?? "Main"
 	}
 
 	func tokenText(_ value: Int?) -> String {

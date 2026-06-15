@@ -21,7 +21,7 @@
 		A1AD00012F00000000000045 /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000044 /* Agent.swift */; };
 		A1AD00012F00000000000047 /* AIAdventModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000046 /* AIAdventModel.swift */; };
 		A1AD00012F00000000000049 /* ChatUsageMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000048 /* ChatUsageMetrics.swift */; };
-		A1AD00012F0000000000004B /* ChatContextMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004A /* ChatContextMode.swift */; };
+		A1AD00012F0000000000004B /* ContextStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004A /* ContextStrategy.swift */; };
 		A1AD00012F0000000000000A /* PresentableHostingVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000009 /* PresentableHostingVC.swift */; };
 		A1AD00012F0000000000000C /* UIImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B143CF982667AAE20011AC35 /* UIImage.swift */; };
 		A1AD00012F0000000000000D /* Array.swift in Sources */ = {isa = PBXBuildFile; fileRef = B163FEFC2681C42400FF3A40 /* Array.swift */; };
@@ -104,7 +104,7 @@
 		A1AD00012F00000000000044 /* Agent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agent.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000046 /* AIAdventModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventModel.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000048 /* ChatUsageMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatUsageMetrics.swift; sourceTree = "<group>"; };
-		A1AD00012F0000000000004A /* ChatContextMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatContextMode.swift; sourceTree = "<group>"; };
+		A1AD00012F0000000000004A /* ContextStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextStrategy.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000009 /* PresentableHostingVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentableHostingVC.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000012 /* AppScreenOrientationLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppScreenOrientationLock.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000014 /* Event.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Event.swift; sourceTree = "<group>"; };
@@ -325,7 +325,7 @@
 				A1AD00012F00000000000044 /* Agent.swift */,
 				A1AD00012F00000000000046 /* AIAdventModel.swift */,
 				A1AD00012F00000000000048 /* ChatUsageMetrics.swift */,
-				A1AD00012F0000000000004A /* ChatContextMode.swift */,
+				A1AD00012F0000000000004A /* ContextStrategy.swift */,
 				A1AD00012F00000000000007 /* ResponseView.swift */,
 				B769A0251F3F3E4300A41080 /* AppDelegate.swift */,
 				8BF478C52D1D7726009C3AC2 /* PrivacyInfo.xcprivacy */,
@@ -487,7 +487,7 @@
 				A1AD00012F00000000000045 /* Agent.swift in Sources */,
 				A1AD00012F00000000000047 /* AIAdventModel.swift in Sources */,
 				A1AD00012F00000000000049 /* ChatUsageMetrics.swift in Sources */,
-				A1AD00012F0000000000004B /* ChatContextMode.swift in Sources */,
+				A1AD00012F0000000000004B /* ContextStrategy.swift in Sources */,
 				A1AD00012F00000000000008 /* ResponseView.swift in Sources */,
 				A1AD00012F0000000000000A /* PresentableHostingVC.swift in Sources */,
 				A1AD00012F0000000000000C /* UIImage.swift in Sources */,
