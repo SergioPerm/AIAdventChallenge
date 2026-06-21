@@ -1,0 +1,361 @@
+import SwiftUI
+
+struct AIAdventDesktopView: View {
+	@StateObject private var viewModel: AIAdventRequestViewModel
+	@FocusState private var isComposerFocused: Bool
+	@State private var scrollTask: Task<Void, Never>?
+	@State private var isMemoryPresented = false
+
+	init(viewModel: AIAdventRequestViewModel) {
+		_viewModel = StateObject(wrappedValue: viewModel)
+	}
+
+	var body: some View {
+		NavigationSplitView {
+			sidebar
+				.navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
+		} detail: {
+			VStack(spacing: 0) {
+				chatHeader
+				messagesView
+				errorView
+				composer
+			}
+			.background(Color.appBackground)
+		}
+		.toolbar {
+			ToolbarItemGroup {
+				Button(role: .destructive) {
+					viewModel.clearHistoryButtonTapped()
+				} label: {
+					Label("Clear", systemImage: "trash")
+				}
+				.disabled(viewModel.isLoading || viewModel.messages.isEmpty)
+
+				Button {
+					isMemoryPresented = true
+				} label: {
+					Label("Memory", systemImage: "brain")
+				}
+			}
+		}
+		.sheet(isPresented: $isMemoryPresented) {
+			MemoryLayersView(viewModel: viewModel)
+				.frame(minWidth: 640, minHeight: 620)
+		}
+	}
+}
+
+private extension AIAdventDesktopView {
+	var sidebar: some View {
+		List {
+			Section("Request") {
+				Picker("Model", selection: $viewModel.selectedModel) {
+					ForEach(AIAdventModel.allCases) { model in
+						Text(model.title)
+							.tag(model)
+					}
+				}
+				.disabled(viewModel.isLoading)
+
+				SecureField("API key", text: $viewModel.apiKey)
+					.platformPasswordInput()
+			}
+
+			Section("Memory Layers") {
+				ForEach(MemoryLayer.allCases) { layer in
+					Toggle(
+						layer.title,
+						isOn: Binding(
+							get: { viewModel.memoryLayerSettings.includes(layer) },
+							set: { viewModel.setMemoryLayer(layer, isIncluded: $0) }
+						)
+					)
+				}
+
+				Button("Open Memory") {
+					isMemoryPresented = true
+				}
+			}
+
+			Section("Usage") {
+				DesktopMetricRow(title: "Request", value: tokenText(viewModel.usageSummary.lastMetrics?.inputTokens))
+				DesktopMetricRow(title: "Response", value: tokenText(viewModel.usageSummary.lastMetrics?.outputTokens))
+				DesktopMetricRow(title: "Last total", value: tokenText(viewModel.usageSummary.lastMetrics?.totalTokens))
+				DesktopMetricRow(title: "Dialog total", value: tokenText(viewModel.usageSummary.accumulatedTotalTokens))
+				DesktopMetricRow(title: "Cost", value: costText(viewModel.usageSummary.accumulatedCost))
+				DesktopMetricRow(title: "Context", value: contextText)
+				DesktopMetricRow(title: "Memory", value: memoryText)
+
+				if let warningText = viewModel.usageSummary.contextWarningText {
+					Text(warningText)
+						.font(.caption)
+						.foregroundStyle(.orange)
+				}
+			}
+		}
+		.navigationTitle("AIAdvent")
+	}
+
+	var chatHeader: some View {
+		HStack(spacing: 12) {
+			VStack(alignment: .leading, spacing: 2) {
+				Text("AI Agent")
+					.font(.headline)
+				Text("\(viewModel.selectedModel.title) · memory \(includedLayersText)")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+
+			Spacer()
+
+			if viewModel.isLoading {
+				ProgressView()
+					.controlSize(.small)
+			}
+		}
+		.padding(.horizontal, 24)
+		.padding(.vertical, 14)
+		.background(Color.appBackground)
+		.overlay(alignment: .bottom) {
+			Divider()
+		}
+	}
+
+	var messagesView: some View {
+		ScrollViewReader { proxy in
+			ScrollView {
+				LazyVStack(spacing: 12) {
+					if viewModel.messages.isEmpty {
+						emptyState
+					} else {
+						ForEach(viewModel.messages) { message in
+							DesktopChatMessageRow(message: message)
+								.contextMenu {
+									Button("Save to short-term") {
+										viewModel.saveMessageToMemory(message, layer: .shortTerm)
+									}
+									Button("Save to working") {
+										viewModel.saveMessageToMemory(message, layer: .working)
+									}
+									Button("Save to long-term") {
+										viewModel.saveMessageToMemory(message, layer: .longTerm)
+									}
+								}
+								.id(message.id)
+						}
+					}
+				}
+				.padding(.horizontal, 24)
+				.padding(.vertical, 18)
+				.frame(maxWidth: 920)
+				.frame(maxWidth: .infinity)
+			}
+			.onAppear {
+				isComposerFocused = true
+				scrollToBottom(proxy)
+			}
+			.onChange(of: viewModel.messages.count) { _ in
+				scrollToBottom(proxy)
+			}
+		}
+	}
+
+	var emptyState: some View {
+		VStack(spacing: 10) {
+			Image(systemName: "message")
+				.font(.system(size: 30))
+				.foregroundStyle(.secondary)
+			Text("Start a conversation")
+				.font(.title3.weight(.semibold))
+			Text("Choose a model, paste the API key, and send the first message.")
+				.foregroundStyle(.secondary)
+		}
+		.multilineTextAlignment(.center)
+		.frame(maxWidth: .infinity, minHeight: 360)
+	}
+
+	@ViewBuilder
+	var errorView: some View {
+		if let errorText = viewModel.errorText {
+			Text(errorText)
+				.font(.footnote)
+				.foregroundStyle(.red)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.padding(.horizontal, 24)
+				.padding(.vertical, 8)
+				.background(Color.appBackground)
+		}
+	}
+
+	var composer: some View {
+		HStack(alignment: .bottom, spacing: 10) {
+			TextField("Message", text: $viewModel.inputText, axis: .vertical)
+				.textFieldStyle(.plain)
+				.lineLimit(1...6)
+				.padding(.horizontal, 12)
+				.padding(.vertical, 9)
+				.background(Color.appSecondaryBackground)
+				.clipShape(RoundedRectangle(cornerRadius: 8))
+				.focused($isComposerFocused)
+				.disabled(viewModel.isLoading)
+				.onSubmit {
+					sendMessage()
+				}
+
+			Button {
+				sendMessage()
+			} label: {
+				if viewModel.isLoading {
+					ProgressView()
+						.controlSize(.small)
+						.frame(width: 34, height: 34)
+				} else {
+					Image(systemName: "paperplane.fill")
+						.frame(width: 34, height: 34)
+				}
+			}
+			.buttonStyle(.borderedProminent)
+			.disabled(!viewModel.canSend)
+			.keyboardShortcut(.return, modifiers: .command)
+		}
+		.padding(.horizontal, 24)
+		.padding(.vertical, 14)
+		.background(Color.appBackground)
+		.overlay(alignment: .top) {
+			Divider()
+		}
+	}
+
+	func sendMessage() {
+		guard viewModel.canSend else {
+			return
+		}
+
+		Task {
+			await viewModel.sendButtonTapped()
+			isComposerFocused = true
+		}
+	}
+
+	func scrollToBottom(_ proxy: ScrollViewProxy) {
+		guard let lastMessageID = viewModel.messages.last?.id else {
+			return
+		}
+
+		scrollTask?.cancel()
+		scrollTask = Task { @MainActor in
+			try? await Task.sleep(nanoseconds: 80_000_000)
+
+			guard !Task.isCancelled else {
+				return
+			}
+
+			proxy.scrollTo(lastMessageID, anchor: .bottom)
+		}
+	}
+
+	var contextText: String {
+		guard let lastMetrics = viewModel.usageSummary.lastMetrics,
+			  let inputTokens = lastMetrics.inputTokens else {
+			return "-"
+		}
+
+		let percent = Double(inputTokens) / Double(lastMetrics.model.contextLimit) * 100
+		return String(format: "%.1f%%", percent)
+	}
+
+	var memoryText: String {
+		let count = viewModel.shortTermMemory.count + viewModel.workingMemory.count + viewModel.longTermMemory.count
+		return "\(count) items"
+	}
+
+	var includedLayersText: String {
+		let layers = MemoryLayer.allCases
+			.filter { viewModel.memoryLayerSettings.includes($0) }
+			.map {
+				switch $0 {
+					case .shortTerm:
+						return "S"
+					case .working:
+						return "W"
+					case .longTerm:
+						return "L"
+				}
+			}
+			.joined(separator: "/")
+		return layers.isEmpty ? "off" : layers
+	}
+
+	func tokenText(_ value: Int?) -> String {
+		guard let value else {
+			return "-"
+		}
+
+		return value.formatted()
+	}
+
+	func costText(_ value: Double) -> String {
+		if value == 0 {
+			return "-"
+		}
+
+		if value >= 0.01 {
+			return String(format: "$%.4f", value)
+		}
+
+		return String(format: "$%.6f", value)
+	}
+}
+
+private struct DesktopMetricRow: View {
+	let title: String
+	let value: String
+
+	var body: some View {
+		HStack {
+			Text(title)
+				.foregroundStyle(.secondary)
+			Spacer()
+			Text(value)
+				.font(.body.monospacedDigit())
+				.lineLimit(1)
+		}
+	}
+}
+
+private struct DesktopChatMessageRow: View {
+	let message: ChatMessage
+
+	private var isUserMessage: Bool {
+		message.role == .user
+	}
+
+	var body: some View {
+		HStack(alignment: .bottom) {
+			if isUserMessage {
+				Spacer(minLength: 120)
+			}
+
+			VStack(alignment: .leading, spacing: 6) {
+				Text(isUserMessage ? "You" : "Assistant")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(isUserMessage ? .white.opacity(0.82) : .secondary)
+
+				Text(message.text)
+					.textSelection(.enabled)
+					.font(.body)
+					.foregroundStyle(isUserMessage ? .white : .primary)
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 10)
+			.background(isUserMessage ? Color.accentColor : Color.appSecondaryBackground)
+			.clipShape(RoundedRectangle(cornerRadius: 8))
+			.frame(maxWidth: 680, alignment: isUserMessage ? .trailing : .leading)
+
+			if !isUserMessage {
+				Spacer(minLength: 120)
+			}
+		}
+	}
+}

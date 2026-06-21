@@ -86,6 +86,113 @@ extension StockPersistentStore: PersistentStore {
 					table.column("createdAt", .double).notNull()
 				}
 			}
+			migrator.registerMigration("createMemoryLayers") { db in
+				try db.create(table: "memory_entries", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("layer", .text).notNull()
+					table.column("kind", .text).notNull()
+					table.column("key", .text).notNull()
+					table.column("value", .text).notNull()
+					table.column("branchID", .text)
+					table.column("createdAt", .double).notNull()
+					table.column("updatedAt", .double).notNull()
+				}
+
+				try db.create(index: "memory_entries_scope_key", on: "memory_entries", columns: [
+					"layer",
+					"branchID",
+					"key",
+				])
+
+				try db.create(table: "memory_events", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("action", .text).notNull()
+					table.column("layer", .text).notNull()
+					table.column("kind", .text)
+					table.column("key", .text)
+					table.column("value", .text)
+					table.column("branchID", .text)
+					table.column("createdAt", .double).notNull()
+				}
+
+				try db.create(index: "memory_events_createdAt", on: "memory_events", columns: [
+					"createdAt",
+				])
+
+				let now = Date().timeIntervalSince1970
+				let facts = try Row.fetchAll(db, sql: "SELECT key, value, updatedAt FROM chat_facts")
+				for fact in facts {
+					let key: String = fact["key"]
+					let value: String = fact["value"]
+					let updatedAt: Double = fact["updatedAt"]
+
+					try db.execute(
+						sql: """
+						INSERT OR IGNORE INTO memory_entries
+						(id, layer, kind, key, value, branchID, createdAt, updatedAt)
+						VALUES (?, ?, ?, ?, ?, NULL, ?, ?)
+						""",
+						arguments: [
+							UUID().uuidString,
+							"longTerm",
+							"knowledge",
+							key,
+							value,
+							updatedAt,
+							updatedAt,
+						]
+					)
+				}
+
+				try db.execute(
+					sql: """
+					INSERT INTO memory_events
+					(id, action, layer, kind, key, value, branchID, createdAt)
+					VALUES (?, ?, ?, ?, ?, ?, NULL, ?)
+					""",
+					arguments: [
+						UUID().uuidString,
+						"upsert",
+						"longTerm",
+						"knowledge",
+						"migration",
+						"Imported existing sticky facts into long-term memory",
+						now,
+					]
+				)
+			}
+			migrator.registerMigration("createAssistantPromptSettings") { db in
+				try db.create(table: "assistant_prompt_settings", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("systemInstructions", .text).notNull()
+					table.column("memoryInstructions", .text).notNull()
+					table.column("updatedAt", .double).notNull()
+				}
+
+				try db.execute(
+					sql: """
+					INSERT OR IGNORE INTO assistant_prompt_settings
+					(id, systemInstructions, memoryInstructions, updatedAt)
+					VALUES (?, ?, ?, ?)
+					""",
+					arguments: [
+						"default",
+						"""
+						You are AIAdvent, a helpful assistant.
+						Use memory only as context, not as a replacement for the latest user request.
+						If memory conflicts with the latest user request, follow the latest user request.
+						""",
+						"""
+						Memory is split into explicit layers:
+						- Short-term memory contains the current dialog state.
+						- Working memory contains data for the current task.
+						- Long-term memory contains profile, preferences, decisions, and durable knowledge.
+						Use only the memory records provided in the prompt. Do not invent missing memory.
+						""",
+						Date().timeIntervalSince1970,
+					]
+				)
+			}
 			try migrator.migrate(pool)
 		} catch {
 			assertionFailure("DB migrate error: \(error)")

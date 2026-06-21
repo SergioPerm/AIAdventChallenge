@@ -23,10 +23,12 @@ public protocol NetworkRequest {
 	var params: OrderedDictionary<String, String>? { get }
 	var headers: [String: String]? { get }
 	var body: Data? { get }
+	var timeoutInterval: TimeInterval { get }
 }
 
 public extension NetworkRequest {
 	var params: OrderedDictionary<String, String>? { nil }
 	var headers: [String: String]? { nil }
 	var body: Data? { nil }
+	var timeoutInterval: TimeInterval { 60 }
 }

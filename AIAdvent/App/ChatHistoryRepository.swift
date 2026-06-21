@@ -28,15 +28,6 @@ final class ChatHistoryRepository {
 		}
 	}
 
-	func fetchFacts() throws -> [StickyFact] {
-		try store.reader.read { db in
-			try StickyFactRecord
-				.order(Column("key"))
-				.fetchAll(db)
-				.map(StickyFact.init(record:))
-		}
-	}
-
 	func fetchBranches() throws -> [ChatBranch] {
 		try store.reader.read { db in
 			let branches = try ChatBranchRecord
@@ -45,6 +36,14 @@ final class ChatHistoryRepository {
 				.map(ChatBranch.init(record:))
 
 			return branches.isEmpty ? [.main] : branches
+		}
+	}
+
+	func fetchSummary(branchID: String) throws -> String? {
+		try store.reader.read { db in
+			try ChatSummaryRecord
+				.fetchOne(db, key: branchID)?
+				.text
 		}
 	}
 
@@ -68,17 +67,21 @@ final class ChatHistoryRepository {
 		}
 	}
 
-	func saveFacts(_ facts: [StickyFact]) throws {
-		try store.writer.write { db in
-			for fact in facts {
-				try StickyFactRecord(fact: fact).save(db)
-			}
-		}
-	}
-
 	func saveBranch(_ branch: ChatBranch) throws {
 		try store.writer.write { db in
 			try ChatBranchRecord(branch: branch).save(db)
+		}
+	}
+
+	func saveSummary(_ summary: String, branchID: String, coveredMessageCount: Int) throws {
+		try store.writer.write { db in
+			try ChatSummaryRecord(
+				id: branchID,
+				text: summary,
+				coveredMessageCount: coveredMessageCount,
+				createdAt: Date().timeIntervalSince1970,
+				updatedAt: Date().timeIntervalSince1970
+			).save(db)
 		}
 	}
 
@@ -113,7 +116,7 @@ final class ChatHistoryRepository {
 			_ = try ChatMessageRecord.deleteAll(db)
 			_ = try ChatUsageMetricsRecord.deleteAll(db)
 			try db.execute(sql: "DELETE FROM chat_summaries")
-			_ = try StickyFactRecord.deleteAll(db)
+			try db.execute(sql: "DELETE FROM chat_facts")
 			_ = try ChatBranchRecord.deleteAll(db)
 		}
 	}
@@ -185,20 +188,6 @@ private struct ChatUsageMetricsRecord: Codable, FetchableRecord, PersistableReco
 	}
 }
 
-private struct StickyFactRecord: Codable, FetchableRecord, PersistableRecord {
-	static let databaseTableName = "chat_facts"
-
-	let key: String
-	let value: String
-	let updatedAt: TimeInterval
-
-	init(fact: StickyFact) {
-		key = fact.key
-		value = fact.value
-		updatedAt = fact.updatedAt.timeIntervalSince1970
-	}
-}
-
 private struct ChatBranchRecord: Codable, FetchableRecord, PersistableRecord {
 	static let databaseTableName = "chat_branches"
 
@@ -217,6 +206,16 @@ private struct ChatBranchRecord: Codable, FetchableRecord, PersistableRecord {
 	}
 }
 
+private struct ChatSummaryRecord: Codable, FetchableRecord, PersistableRecord {
+	static let databaseTableName = "chat_summaries"
+
+	let id: String
+	let text: String
+	let coveredMessageCount: Int
+	let createdAt: TimeInterval
+	let updatedAt: TimeInterval
+}
+
 private extension ChatMessage {
 	init?(record: ChatMessageRecord) {
 		guard let role = ChatMessageRole(rawValue: record.role) else {
@@ -229,16 +228,6 @@ private extension ChatMessage {
 			text: record.text,
 			branchID: record.branchID,
 			createdAt: Date(timeIntervalSince1970: record.createdAt)
-		)
-	}
-}
-
-private extension StickyFact {
-	init(record: StickyFactRecord) {
-		self.init(
-			key: record.key,
-			value: record.value,
-			updatedAt: Date(timeIntervalSince1970: record.updatedAt)
 		)
 	}
 }

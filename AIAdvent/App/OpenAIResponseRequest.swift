@@ -10,6 +10,7 @@ struct OpenAIResponseRequest: NetworkRequest {
 
 	var path: String { "/v1/chat/completions" }
 	var method: HTTPMethod { .post }
+	var timeoutInterval: TimeInterval { 60 }
 	var headers: [String: String]? {
 		[
 			"Authorization": "Bearer \(apiKey)",

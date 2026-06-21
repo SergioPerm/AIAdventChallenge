@@ -18,6 +18,7 @@ public final class RequestMaker {
 		let url = try makeUrl(from: networkRequest)
 		var request = URLRequest(url: url)
 		request.httpMethod = networkRequest.method.rawValue
+		request.timeoutInterval = networkRequest.timeoutInterval
 		networkRequest.headers?.forEach {
 			request.setValue($0.value, forHTTPHeaderField: $0.key)
 		}

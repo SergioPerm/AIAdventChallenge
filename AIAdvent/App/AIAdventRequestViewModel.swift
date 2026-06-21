@@ -5,11 +5,17 @@ import Foundation
 final class AIAdventRequestViewModel: ObservableObject {
 	@Published var apiKey: String = ""
 	@Published var selectedModel: AIAdventModel = .simple
-	@Published var contextStrategy: ContextStrategy = .slidingWindow
 	@Published var inputText: String = ""
 	@Published private(set) var messages: [ChatMessage] = []
 	@Published private(set) var usageSummary: ChatUsageSummary = .empty
-	@Published private(set) var stickyFacts: [StickyFact] = []
+	@Published private(set) var shortTermSummary: String?
+	@Published private(set) var shortTermMemory: [MemoryEntry] = []
+	@Published private(set) var workingMemory: [MemoryEntry] = []
+	@Published private(set) var longTermMemory: [MemoryEntry] = []
+	@Published private(set) var memoryEvents: [MemoryEvent] = []
+	@Published private(set) var memoryLayerSettings: MemoryLayerSettings = MemoryLayerSettings()
+	@Published private(set) var assistantPromptSettings: AssistantPromptSettings = AssistantPromptSettings()
+	@Published private(set) var lastPromptPreview: String?
 	@Published private(set) var branches: [ChatBranch] = [.main]
 	@Published private(set) var activeBranchID: String = ChatBranch.mainID
 	@Published private(set) var checkpointMessageID: String?
@@ -36,8 +42,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 		await agent.send(
 			text,
 			apiKey: apiKey,
-			model: selectedModel,
-			strategy: contextStrategy
+			model: selectedModel
 		)
 	}
 
@@ -57,6 +62,44 @@ final class AIAdventRequestViewModel: ObservableObject {
 		agent.createBranchesFromCheckpoint()
 	}
 
+	func setMemoryLayer(_ layer: MemoryLayer, isIncluded: Bool) {
+		agent.setMemoryLayer(layer, isIncluded: isIncluded)
+	}
+
+	func saveAssistantPromptSettings(systemInstructions: String) {
+		agent.saveAssistantPromptSettings(systemInstructions: systemInstructions)
+	}
+
+	func resetAssistantPromptSettings() {
+		agent.resetAssistantPromptSettings()
+	}
+
+	func saveMemoryEntry(
+		layer: MemoryLayer,
+		kind: MemoryEntryKind,
+		key: String,
+		value: String
+	) {
+		agent.saveMemoryEntry(
+			layer: layer,
+			kind: kind,
+			key: key,
+			value: value
+		)
+	}
+
+	func saveMessageToMemory(_ message: ChatMessage, layer: MemoryLayer) {
+		agent.saveMessageToMemory(message, layer: layer)
+	}
+
+	func deleteMemoryEntry(_ entry: MemoryEntry) {
+		agent.deleteMemoryEntry(entry)
+	}
+
+	func resetMemoryLayer(_ layer: MemoryLayer) {
+		agent.resetMemoryLayer(layer)
+	}
+
 	private func bindAgent() {
 		agent.$messages
 			.assign(to: &$messages)
@@ -64,8 +107,29 @@ final class AIAdventRequestViewModel: ObservableObject {
 		agent.$usageSummary
 			.assign(to: &$usageSummary)
 
-		agent.$stickyFacts
-			.assign(to: &$stickyFacts)
+		agent.$shortTermSummary
+			.assign(to: &$shortTermSummary)
+
+		agent.$shortTermMemory
+			.assign(to: &$shortTermMemory)
+
+		agent.$workingMemory
+			.assign(to: &$workingMemory)
+
+		agent.$longTermMemory
+			.assign(to: &$longTermMemory)
+
+		agent.$memoryEvents
+			.assign(to: &$memoryEvents)
+
+		agent.$memoryLayerSettings
+			.assign(to: &$memoryLayerSettings)
+
+		agent.$assistantPromptSettings
+			.assign(to: &$assistantPromptSettings)
+
+		agent.$lastPromptPreview
+			.assign(to: &$lastPromptPreview)
 
 		agent.$branches
 			.assign(to: &$branches)

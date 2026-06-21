@@ -6,7 +6,14 @@ import NetworkClient
 final class Agent: ObservableObject {
 	@Published private(set) var messages: [ChatMessage] = []
 	@Published private(set) var usageSummary: ChatUsageSummary = .empty
-	@Published private(set) var stickyFacts: [StickyFact] = []
+	@Published private(set) var shortTermSummary: String?
+	@Published private(set) var shortTermMemory: [MemoryEntry] = []
+	@Published private(set) var workingMemory: [MemoryEntry] = []
+	@Published private(set) var longTermMemory: [MemoryEntry] = []
+	@Published private(set) var memoryEvents: [MemoryEvent] = []
+	@Published private(set) var memoryLayerSettings = MemoryLayerSettings()
+	@Published private(set) var assistantPromptSettings = AssistantPromptSettings()
+	@Published private(set) var lastPromptPreview: String?
 	@Published private(set) var branches: [ChatBranch] = [.main]
 	@Published private(set) var activeBranchID = ChatBranch.mainID
 	@Published private(set) var checkpointMessageID: String?
@@ -16,14 +23,19 @@ final class Agent: ObservableObject {
 	private let lastMessagesCount = 5
 	private let networkClient: NetworkClient
 	private let historyRepository: ChatHistoryRepository
+	private let memoryRepository: MemoryRepository
+	private let promptBuilder: PromptBuilder
 	private var usageMetrics: [ChatUsageMetrics] = []
 
 	init(
 		networkClient: NetworkClient,
-		historyRepository: ChatHistoryRepository
+		historyRepository: ChatHistoryRepository,
+		memoryRepository: MemoryRepository
 	) {
 		self.networkClient = networkClient
 		self.historyRepository = historyRepository
+		self.memoryRepository = memoryRepository
+		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
 
 	func loadHistory() {
@@ -33,7 +45,7 @@ final class Agent: ObservableObject {
 			messages = try historyRepository.fetchMessages(branchID: activeBranchID)
 			usageMetrics = try historyRepository.fetchUsageMetrics()
 			usageSummary = ChatUsageSummary(metrics: usageMetrics)
-			stickyFacts = try historyRepository.fetchFacts()
+			try reloadMemory()
 		} catch {
 			errorText = error.localizedDescription
 		}
@@ -42,8 +54,7 @@ final class Agent: ObservableObject {
 	func send(
 		_ text: String,
 		apiKey: String,
-		model: AIAdventModel,
-		strategy: ContextStrategy
+		model: AIAdventModel
 	) async {
 		let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
 		let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -65,22 +76,21 @@ final class Agent: ObservableObject {
 		)
 		appendAndSave(userMessage)
 		isLoading = true
+		defer {
+			isLoading = false
+		}
 
 		do {
-			if strategy == .stickyFacts {
-				try await updateStickyFacts(
-					apiKey: key,
-					model: model,
-					userMessage: userMessage
-				)
-			}
-
-			let requestMessages = makeRequestMessages(strategy: strategy)
+			try updateShortTermSummaryIfNeeded()
+			try saveLongTermMemoryDirectiveIfNeeded(from: trimmedText)
+			try reloadMemory()
+			let prompt = makeRequestMessages()
+			lastPromptPreview = prompt.preview
 			let response = try await networkClient.makeData(
 				from: OpenAIResponseRequest(
 					apiKey: key,
 					model: model.rawValue,
-					messages: requestMessages
+					messages: prompt.messages
 				)
 			)
 			let assistantMessage = ChatMessage(
@@ -96,24 +106,27 @@ final class Agent: ObservableObject {
 			)
 			appendAndSave(metrics)
 		} catch {
-			errorText = error.localizedDescription
+			errorText = makeUserFacingErrorText(from: error)
 		}
-
-		isLoading = false
 	}
 
 	func clearHistory() {
 		do {
+			try memoryRepository.reset(layer: .shortTerm, branchID: activeBranchID)
+			try memoryRepository.reset(layer: .working, branchID: activeBranchID)
 			try historyRepository.deleteAll()
 			try historyRepository.ensureMainBranch()
 			messages = []
 			usageMetrics = []
 			usageSummary = .empty
-			stickyFacts = []
+			shortTermSummary = nil
+			shortTermMemory = []
+			workingMemory = []
 			branches = [.main]
 			activeBranchID = ChatBranch.mainID
 			checkpointMessageID = nil
 			errorText = nil
+			try reloadMemory()
 		} catch {
 			errorText = error.localizedDescription
 		}
@@ -129,6 +142,115 @@ final class Agent: ObservableObject {
 
 		do {
 			messages = try historyRepository.fetchMessages(branchID: branchID)
+			try reloadMemory()
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func setMemoryLayer(_ layer: MemoryLayer, isIncluded: Bool) {
+		memoryLayerSettings.setIncluded(isIncluded, for: layer)
+		lastPromptPreview = makeRequestMessages().preview
+	}
+
+	func saveAssistantPromptSettings(systemInstructions: String) {
+		let normalizedSystemInstructions = normalizedPromptText(
+			systemInstructions,
+			fallback: AssistantPromptSettings.defaultSystemInstructions
+		)
+		let settings = AssistantPromptSettings(
+			systemInstructions: normalizedSystemInstructions
+		)
+
+		do {
+			try memoryRepository.saveAssistantPromptSettings(settings)
+			assistantPromptSettings = settings
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func resetAssistantPromptSettings() {
+		let settings = AssistantPromptSettings()
+
+		do {
+			try memoryRepository.saveAssistantPromptSettings(settings)
+			assistantPromptSettings = settings
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func saveMemoryEntry(
+		layer: MemoryLayer,
+		kind: MemoryEntryKind,
+		key: String,
+		value: String
+	) {
+		let trimmedKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+		let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		guard !trimmedKey.isEmpty, !trimmedValue.isEmpty else {
+			errorText = "Memory key and value are required"
+			return
+		}
+
+		do {
+			try memoryRepository.upsertEntry(
+				MemoryEntry(
+					layer: layer,
+					kind: kind,
+					key: trimmedKey,
+					value: trimmedValue,
+					branchID: branchID(for: layer)
+				)
+			)
+			try reloadMemory()
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func saveMessageToMemory(_ message: ChatMessage, layer: MemoryLayer) {
+		let kind: MemoryEntryKind
+		switch layer {
+			case .shortTerm:
+				kind = .note
+			case .working:
+				kind = .task
+			case .longTerm:
+				kind = .knowledge
+		}
+
+		saveMemoryEntry(
+			layer: layer,
+			kind: kind,
+			key: "\(message.role.rawValue)-\(message.createdAt.formatted(date: .omitted, time: .shortened))",
+			value: message.text
+		)
+	}
+
+	func deleteMemoryEntry(_ entry: MemoryEntry) {
+		do {
+			try memoryRepository.deleteEntry(entry)
+			try reloadMemory()
+			lastPromptPreview = makeRequestMessages().preview
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func resetMemoryLayer(_ layer: MemoryLayer) {
+		do {
+			try memoryRepository.reset(layer: layer, branchID: branchID(for: layer))
+			try reloadMemory()
+			lastPromptPreview = makeRequestMessages().preview
 		} catch {
 			errorText = error.localizedDescription
 		}
@@ -192,134 +314,176 @@ final class Agent: ObservableObject {
 		}
 	}
 
-	private func makeRequestMessages(strategy: ContextStrategy) -> [OpenAIChatMessage] {
-		switch strategy {
-			case .slidingWindow:
-				return messages.suffix(lastMessagesCount).map(OpenAIChatMessage.init(message:))
-			case .stickyFacts:
-				let recentMessages = messages.suffix(lastMessagesCount).map(OpenAIChatMessage.init(message:))
-				guard !stickyFacts.isEmpty else {
-					return recentMessages
-				}
+	private func makeRequestMessages() -> PromptBuildResult {
+		promptBuilder.build(
+			assistantPromptSettings: assistantPromptSettings,
+			settings: memoryLayerSettings,
+			longTermMemory: longTermMemory,
+			workingMemory: workingMemory,
+			shortTermNotes: shortTermMemory,
+			shortTermSummary: shortTermSummary,
+			messages: messages
+		)
+	}
 
-				return [
-					OpenAIChatMessage(
-						role: "system",
-						content: """
-						Known sticky facts from previous conversation:
-						\(factsText)
-						"""
-					)
-				] + recentMessages
-			case .branching:
-				return messages.map(OpenAIChatMessage.init(message:))
+	private func reloadMemory() throws {
+		assistantPromptSettings = try memoryRepository.fetchAssistantPromptSettings()
+		shortTermSummary = try historyRepository.fetchSummary(branchID: activeBranchID)
+		shortTermMemory = try memoryRepository.fetchEntries(layer: .shortTerm, branchID: activeBranchID)
+		workingMemory = try memoryRepository.fetchEntries(layer: .working, branchID: activeBranchID)
+		longTermMemory = try memoryRepository.fetchEntries(layer: .longTerm, branchID: nil)
+		memoryEvents = try memoryRepository.fetchRecentEvents()
+	}
+
+	private func branchID(for layer: MemoryLayer) -> String? {
+		switch layer {
+			case .shortTerm, .working:
+				return activeBranchID
+			case .longTerm:
+				return nil
 		}
 	}
 
-	private func updateStickyFacts(
-		apiKey: String,
-		model: AIAdventModel,
-		userMessage: ChatMessage
-	) async throws {
-		let response = try await networkClient.makeData(
-			from: OpenAIResponseRequest(
-				apiKey: apiKey,
-				model: model.rawValue,
-				messages: [
-					OpenAIChatMessage(
-						role: "user",
-						content: """
-						Update sticky key-value memory from the latest user message.
-						Return only a JSON object with string keys and string values.
-						Keep important goal, constraints, preferences, decisions, agreements, names, and project facts.
-						Do not include unimportant temporary wording.
-
-						Existing facts:
-						\(factsText.isEmpty ? "{}" : factsText)
-
-						Latest user message:
-						\(userMessage.text)
-						"""
-					)
-				]
-			)
-		)
-		appendAndSave(
-			ChatUsageMetrics(
-				model: model,
-				usage: response.usage
-			)
-		)
-
-		let updatedFacts = parseFacts(from: response.text)
-		guard !updatedFacts.isEmpty else {
+	private func updateShortTermSummaryIfNeeded() throws {
+		guard messages.count > lastMessagesCount + 4 else {
 			return
 		}
 
-		let currentFactsByKey = Dictionary(
-			uniqueKeysWithValues: stickyFacts.map { ($0.key, $0) }
-		)
-		let mergedFacts = updatedFacts.map { key, value in
-			StickyFact(
-				key: key,
-				value: value,
-				updatedAt: Date()
-			)
-		}
-		let untouchedFacts = currentFactsByKey
-			.filter { key, _ in updatedFacts[key] == nil }
-			.map(\.value)
-		let facts = (untouchedFacts + mergedFacts)
-			.sorted { $0.key < $1.key }
-		try historyRepository.saveFacts(facts)
-		stickyFacts = facts
-	}
-
-	private var factsText: String {
-		stickyFacts
-			.map { "\($0.key): \($0.value)" }
+		let coveredMessages = messages.dropLast(lastMessagesCount)
+		let summary = coveredMessages
+			.suffix(8)
+			.map { "\($0.role.rawValue): \($0.text)" }
 			.joined(separator: "\n")
+		try historyRepository.saveSummary(
+			summary,
+			branchID: activeBranchID,
+			coveredMessageCount: coveredMessages.count
+		)
+		shortTermSummary = summary
 	}
 
-	private func parseFacts(from text: String) -> [String: String] {
+	private func saveLongTermMemoryDirectiveIfNeeded(from text: String) throws {
+		guard let directive = makeLongTermMemoryDirective(from: text) else {
+			return
+		}
+
+		try memoryRepository.upsertEntry(
+			MemoryEntry(
+				layer: .longTerm,
+				kind: directive.kind,
+				key: directive.key,
+				value: directive.value,
+				branchID: nil
+			)
+		)
+	}
+
+	private func makeLongTermMemoryDirective(from text: String) -> MemoryDirective? {
+		let triggers = [
+			"запомни",
+			"remember",
+			"сохрани в память",
+			"запиши в память",
+		]
+		let triggerRange = triggers
+			.compactMap { trigger in
+				text.range(of: trigger, options: [.caseInsensitive, .diacriticInsensitive])
+			}
+			.sorted { lhs, rhs in
+				text.distance(from: text.startIndex, to: lhs.lowerBound) < text.distance(from: text.startIndex, to: rhs.lowerBound)
+			}
+			.first
+
+		guard let triggerRange else {
+			return nil
+		}
+
+		var value = String(text[triggerRange.upperBound...])
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+			.trimmingCharacters(in: CharacterSet(charactersIn: ":,-–—.; "))
+		value = stripMemoryPrefix(from: value)
+
+		guard !value.isEmpty else {
+			return nil
+		}
+
+		let kind = classifyLongTermMemory(value)
+		return MemoryDirective(
+			kind: kind,
+			key: makeMemoryKey(kind: kind, value: value),
+			value: value
+		)
+	}
+
+	private func stripMemoryPrefix(from text: String) -> String {
+		let prefixes = [
+			"что ",
+			"that ",
+		]
+		var result = text
+
+		for prefix in prefixes {
+			if result.range(of: prefix, options: [.caseInsensitive, .anchored]) != nil {
+				result.removeFirst(prefix.count)
+				break
+			}
+		}
+
+		return result.trimmingCharacters(in: .whitespacesAndNewlines)
+	}
+
+	private func classifyLongTermMemory(_ value: String) -> MemoryEntryKind {
+		let lowercasedValue = value.lowercased()
+
+		if lowercasedValue.contains("предпоч") ||
+			lowercasedValue.contains("люблю") ||
+			lowercasedValue.contains("нрав") ||
+			lowercasedValue.contains("prefer") ||
+			lowercasedValue.contains("like") {
+			return .preference
+		}
+
+		if lowercasedValue.contains("меня зовут") ||
+			lowercasedValue.contains("мой ") ||
+			lowercasedValue.contains("моя ") ||
+			lowercasedValue.contains("мне ") ||
+			lowercasedValue.contains("my ") ||
+			lowercasedValue.contains("i am ") {
+			return .profile
+		}
+
+		return .knowledge
+	}
+
+	private func makeMemoryKey(kind: MemoryEntryKind, value: String) -> String {
+		let words = value
+			.components(separatedBy: CharacterSet.alphanumerics.inverted)
+			.filter { !$0.isEmpty }
+			.prefix(4)
+			.joined(separator: "-")
+			.lowercased()
+		let suffix = words.isEmpty ? "\(Int(Date().timeIntervalSince1970))" : words
+
+		return "remember-\(kind.rawValue)-\(suffix)"
+	}
+
+	private func normalizedPromptText(_ text: String, fallback: String) -> String {
 		let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-		let jsonText: String
-
-		if let startIndex = trimmed.firstIndex(of: "{"),
-		   let endIndex = trimmed.lastIndex(of: "}") {
-			jsonText = String(trimmed[startIndex...endIndex])
-		} else {
-			jsonText = trimmed
-		}
-
-		guard let data = jsonText.data(using: .utf8),
-			  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-			return [:]
-		}
-
-		return object.reduce(into: [:]) { result, item in
-			let key = item.key.trimmingCharacters(in: .whitespacesAndNewlines)
-			let value: String
-
-			if let stringValue = item.value as? String {
-				value = stringValue
-			} else {
-				value = String(describing: item.value)
-			}
-
-			let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
-			if !key.isEmpty, !trimmedValue.isEmpty {
-				result[key] = trimmedValue
-			}
-		}
+		return trimmed.isEmpty ? fallback : trimmed
 	}
+
+	private func makeUserFacingErrorText(from error: Error) -> String {
+		if let urlError = error as? URLError, urlError.code == .timedOut {
+			return "Request timed out. Check the connection or try a shorter prompt."
+		}
+
+		return error.localizedDescription
+	}
+
 }
 
-private extension OpenAIChatMessage {
-	init(message: ChatMessage) {
-		self.init(
-			role: message.role.rawValue,
-			content: message.text
-		)
-	}
+private struct MemoryDirective {
+	let kind: MemoryEntryKind
+	let key: String
+	let value: String
 }

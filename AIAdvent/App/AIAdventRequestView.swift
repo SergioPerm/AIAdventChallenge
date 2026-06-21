@@ -3,6 +3,7 @@ import SwiftUI
 struct AIAdventRequestView: View {
 	@StateObject private var viewModel: AIAdventRequestViewModel
 	@State private var scrollTask: Task<Void, Never>?
+	@State private var isMemoryPresented = false
 
 	init(viewModel: AIAdventRequestViewModel) {
 		_viewModel = StateObject(wrappedValue: viewModel)
@@ -18,6 +19,17 @@ struct AIAdventRequestView: View {
 					LazyVStack(spacing: 12) {
 						ForEach(viewModel.messages) { message in
 							ChatMessageRow(message: message)
+								.contextMenu {
+									Button("Save to short-term") {
+										viewModel.saveMessageToMemory(message, layer: .shortTerm)
+									}
+									Button("Save to working") {
+										viewModel.saveMessageToMemory(message, layer: .working)
+									}
+									Button("Save to long-term") {
+										viewModel.saveMessageToMemory(message, layer: .longTerm)
+									}
+								}
 								.id(message.id)
 						}
 					}
@@ -43,7 +55,10 @@ struct AIAdventRequestView: View {
 
 			inputBar
 		}
-		.background(Color(.systemBackground))
+		.background(Color.appBackground)
+		.sheet(isPresented: $isMemoryPresented) {
+			MemoryLayersView(viewModel: viewModel)
+		}
 	}
 }
 
@@ -67,6 +82,15 @@ private extension AIAdventRequestView {
 				.foregroundStyle(.red)
 				.disabled(viewModel.isLoading || viewModel.messages.isEmpty)
 
+				Button {
+					isMemoryPresented = true
+				} label: {
+					Image(systemName: "brain")
+						.imageScale(.medium)
+						.frame(width: 32, height: 32)
+				}
+				.buttonStyle(.bordered)
+
 				Picker("Model", selection: $viewModel.selectedModel) {
 					ForEach(AIAdventModel.allCases) { model in
 						Text("\(model.title) · \(model.subtitle)")
@@ -77,30 +101,15 @@ private extension AIAdventRequestView {
 				.disabled(viewModel.isLoading)
 			}
 
-			Picker("Strategy", selection: $viewModel.contextStrategy) {
-				ForEach(ContextStrategy.allCases) { strategy in
-					Text(strategy.title)
-						.tag(strategy)
-				}
-			}
-			.pickerStyle(.segmented)
-			.disabled(viewModel.isLoading)
-
-			if viewModel.contextStrategy == .branching {
-				branchControls
-			}
-
 			SecureField("API key", text: $viewModel.apiKey)
-				.textInputAutocapitalization(.never)
-				.autocorrectionDisabled()
-				.textContentType(.password)
+				.platformPasswordInput()
 				.padding(.horizontal, 12)
 				.frame(height: 44)
-				.background(Color(.secondarySystemBackground))
+				.background(Color.appSecondaryBackground)
 				.clipShape(RoundedRectangle(cornerRadius: 8))
 		}
 		.padding(16)
-		.background(Color(.systemBackground))
+		.background(Color.appBackground)
 		.overlay(alignment: .bottom) {
 			Divider()
 		}
@@ -121,9 +130,9 @@ private extension AIAdventRequestView {
 			}
 
 			HStack(spacing: 12) {
-				MetricColumn(title: "Strategy", value: viewModel.contextStrategy.title)
+				MetricColumn(title: "Layers", value: includedLayersText)
 				MetricColumn(title: "Memory", value: memoryText)
-				MetricColumn(title: "Context", value: strategyContextText)
+				MetricColumn(title: "Prompt", value: promptPreviewText)
 			}
 
 			if let warningText = viewModel.usageSummary.contextWarningText {
@@ -135,48 +144,9 @@ private extension AIAdventRequestView {
 		}
 		.padding(.horizontal, 16)
 		.padding(.vertical, 10)
-		.background(Color(.secondarySystemBackground))
+		.background(Color.appSecondaryBackground)
 		.overlay(alignment: .bottom) {
 			Divider()
-		}
-	}
-
-	var branchControls: some View {
-		HStack(spacing: 8) {
-			Picker(
-				"Branch",
-				selection: Binding(
-					get: { viewModel.activeBranchID },
-					set: { viewModel.selectBranch($0) }
-				)
-			) {
-				ForEach(viewModel.branches) { branch in
-					Text(branch.title)
-						.tag(branch.id)
-				}
-			}
-			.pickerStyle(.menu)
-			.disabled(viewModel.isLoading)
-
-			Button {
-				viewModel.saveCheckpointButtonTapped()
-			} label: {
-				Image(systemName: "mappin.and.ellipse")
-					.imageScale(.medium)
-					.frame(width: 32, height: 32)
-			}
-			.buttonStyle(.bordered)
-			.disabled(viewModel.isLoading || viewModel.messages.isEmpty)
-
-			Button {
-				viewModel.createBranchesButtonTapped()
-			} label: {
-				Image(systemName: "arrow.triangle.branch")
-					.imageScale(.medium)
-					.frame(width: 32, height: 32)
-			}
-			.buttonStyle(.bordered)
-			.disabled(viewModel.isLoading || viewModel.checkpointMessageID == nil)
 		}
 	}
 
@@ -186,7 +156,7 @@ private extension AIAdventRequestView {
 				.textFieldStyle(.plain)
 				.padding(.horizontal, 12)
 				.frame(height: 40)
-				.background(Color(.secondarySystemBackground))
+				.background(Color.appSecondaryBackground)
 				.clipShape(RoundedRectangle(cornerRadius: 8))
 				.disabled(viewModel.isLoading)
 
@@ -210,7 +180,7 @@ private extension AIAdventRequestView {
 			.disabled(!viewModel.canSend)
 		}
 		.padding(16)
-		.background(Color(.systemBackground))
+		.background(Color.appBackground)
 		.overlay(alignment: .top) {
 			Divider()
 		}
@@ -264,29 +234,29 @@ private extension AIAdventRequestView {
 	}
 
 	var memoryText: String {
-		switch viewModel.contextStrategy {
-			case .slidingWindow:
-				return "-"
-			case .stickyFacts:
-				return "\(viewModel.stickyFacts.count) facts"
-			case .branching:
-				return activeBranchTitle
-		}
+		let count = viewModel.shortTermMemory.count + viewModel.workingMemory.count + viewModel.longTermMemory.count
+		return "\(count) items"
 	}
 
-	var strategyContextText: String {
-		switch viewModel.contextStrategy {
-			case .slidingWindow:
-				return "last 5"
-			case .stickyFacts:
-				return "facts + 5"
-			case .branching:
-				return "branch"
-		}
+	var promptPreviewText: String {
+		viewModel.lastPromptPreview == nil ? "not built" : "ready"
 	}
 
-	var activeBranchTitle: String {
-		viewModel.branches.first { $0.id == viewModel.activeBranchID }?.title ?? "Main"
+	var includedLayersText: String {
+		let layers = MemoryLayer.allCases
+			.filter { viewModel.memoryLayerSettings.includes($0) }
+			.map {
+				switch $0 {
+					case .shortTerm:
+						return "S"
+					case .working:
+						return "W"
+					case .longTerm:
+						return "L"
+				}
+			}
+			.joined(separator: "/")
+		return layers.isEmpty ? "off" : layers
 	}
 
 	func tokenText(_ value: Int?) -> String {
@@ -349,7 +319,7 @@ private struct ChatMessageRow: View {
 				.foregroundStyle(isUserMessage ? .white : .primary)
 				.padding(.horizontal, 14)
 				.padding(.vertical, 10)
-				.background(isUserMessage ? Color.accentColor : Color(.secondarySystemBackground))
+				.background(isUserMessage ? Color.accentColor : Color.appSecondaryBackground)
 				.clipShape(RoundedRectangle(cornerRadius: 8))
 				.frame(maxWidth: .infinity, alignment: isUserMessage ? .trailing : .leading)
 
