@@ -125,6 +125,7 @@ final class Agent: ObservableObject {
 				branchID: activeBranchID
 			)
 			appendAndSave(assistantMessage)
+			try saveAssistantOutputToTaskNotesIfNeeded(assistantMessage)
 
 			let metrics = ChatUsageMetrics(
 				model: model,
@@ -140,6 +141,7 @@ final class Agent: ObservableObject {
 		do {
 			try memoryRepository.reset(layer: .shortTerm, branchID: activeBranchID)
 			try memoryRepository.reset(layer: .working, branchID: activeBranchID)
+			try taskStateRepository.deleteAll()
 			try historyRepository.deleteAll()
 			try historyRepository.ensureMainBranch()
 			messages = []
@@ -148,6 +150,7 @@ final class Agent: ObservableObject {
 			shortTermSummary = nil
 			shortTermMemory = []
 			workingMemory = []
+			taskState = nil
 			branches = [.main]
 			activeBranchID = ChatBranch.mainID
 			checkpointMessageID = nil
@@ -296,7 +299,6 @@ final class Agent: ObservableObject {
 	}
 
 	func saveTaskState(
-		stage: TaskStage,
 		currentStep: String,
 		expectedAction: String,
 		notes: String
@@ -306,14 +308,13 @@ final class Agent: ObservableObject {
 			return
 		}
 
-		taskState.stage = stage
 		taskState.currentStep = normalizedPromptText(
 			currentStep,
-			fallback: stage.defaultCurrentStep
+			fallback: taskState.stage.defaultCurrentStep
 		)
 		taskState.expectedAction = normalizedPromptText(
 			expectedAction,
-			fallback: stage.defaultExpectedAction
+			fallback: taskState.stage.defaultExpectedAction
 		)
 		taskState.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -327,48 +328,84 @@ final class Agent: ObservableObject {
 		}
 	}
 
-	func pauseTask() {
+	@discardableResult
+	func pauseTask() -> Bool {
 		guard let taskState else {
 			errorText = "No task state to pause"
-			return
+			return false
 		}
 
 		do {
 			self.taskState = try taskStateRepository.pauseTask(taskState)
 			lastPromptPreview = makeRequestMessages().preview
 			errorText = nil
+			return true
 		} catch {
 			errorText = error.localizedDescription
+			return false
 		}
 	}
 
-	func resumeTask() {
+	@discardableResult
+	func resumeTask() -> Bool {
 		guard let taskState else {
 			errorText = "No task state to resume"
-			return
+			return false
 		}
 
 		do {
 			self.taskState = try taskStateRepository.resumeTask(taskState)
 			lastPromptPreview = makeRequestMessages().preview
 			errorText = nil
+			return true
 		} catch {
 			errorText = error.localizedDescription
+			return false
 		}
 	}
 
-	func completeTask() {
+	func transitionTask(to targetStage: TaskStage) {
+		_ = applyTaskTransition(to: targetStage)
+	}
+
+	func advanceTaskStage() {
 		guard let taskState else {
-			errorText = "No task state to complete"
+			errorText = "No task state to advance"
 			return
 		}
 
+		guard let nextStage = taskState.stage.defaultNextStage else {
+			errorText = "No next stage is available from \(taskState.stage.title)"
+			return
+		}
+
+		_ = applyTaskTransition(to: nextStage)
+	}
+
+	func reworkTask() {
+		_ = applyTaskTransition(to: .execution)
+	}
+
+	@discardableResult
+	func completeTask() -> Bool {
+		applyTaskTransition(to: .done) != nil
+	}
+
+	@discardableResult
+	private func applyTaskTransition(to targetStage: TaskStage) -> TaskState? {
+		guard let taskState else {
+			errorText = "No task state to transition"
+			return nil
+		}
+
 		do {
-			self.taskState = try taskStateRepository.completeTask(taskState)
+			self.taskState = try taskStateRepository.transitionTask(taskState, to: targetStage)
 			lastPromptPreview = makeRequestMessages().preview
 			errorText = nil
+			return self.taskState
 		} catch {
 			errorText = error.localizedDescription
+			return nil
 		}
 	}
 
@@ -584,21 +621,23 @@ final class Agent: ObservableObject {
 				))
 				return true
 			case "pause":
-				pauseTask()
+				let prefix = pauseTask()
+					? "Task paused."
+					: "Task pause failed: \(errorText ?? "Unknown error")."
 				appendAndSave(ChatMessage(
 					role: .assistant,
-					text: renderTaskCommandResponse(prefix: "Task paused."),
+					text: renderTaskCommandResponse(prefix: prefix),
 					branchID: activeBranchID
 				))
 				return true
+			case "next":
+				return handleBlockedTaskTransitionIfNeeded(command)
+			case "move", "jump":
+				return handleBlockedTaskTransitionIfNeeded(command)
+			case "rework":
+				return handleBlockedTaskTransitionIfNeeded(command)
 			case "done":
-				completeTask()
-				appendAndSave(ChatMessage(
-					role: .assistant,
-					text: renderTaskCommandResponse(prefix: "Task marked as done."),
-					branchID: activeBranchID
-				))
-				return true
+				return handleBlockedTaskTransitionIfNeeded(command)
 			case "start", "resume":
 				return false
 			default:
@@ -610,6 +649,9 @@ final class Agent: ObservableObject {
 					/task state
 					/task pause
 					/task resume
+					/task next
+					/task move <planning|execution|validation|done>
+					/task rework
 					/task done
 					""",
 					branchID: activeBranchID
@@ -629,28 +671,215 @@ final class Agent: ObservableObject {
 					throw TaskCommandError.missingTaskRequest
 				}
 				startTask(command.argument)
-				return "Start the saved task now. Work on the current task stage using the task state."
+				return """
+				Start the saved task at Planning stage. Produce a concise plan only. Do not execute or validate yet.
+				"""
 			case "resume":
 				guard taskState != nil else {
 					throw TaskCommandError.noSavedTask
 				}
-				resumeTask()
+				guard resumeTask() else {
+					throw TaskCommandError.operationFailed(errorText ?? "Unable to resume task.")
+				}
 				return "Resume the saved task now. Continue from the current task stage without asking the user to repeat the task."
+			case "next", "move", "jump", "rework", "done":
+				guard let targetStage = targetStage(for: command) else {
+					throw TaskCommandError.operationFailed("Provide a valid target stage.")
+				}
+				let previousStage = taskState?.stage
+				try saveLatestAssistantOutputToTaskNotesIfNeeded()
+				guard let updatedTaskState = applyTaskTransition(to: targetStage) else {
+					throw TaskCommandError.operationFailed(errorText ?? "Unable to transition task.")
+				}
+				return makeTaskStageWorkInstruction(
+					from: previousStage,
+					to: updatedTaskState.stage
+				)
 			default:
 				return nil
 		}
+	}
+
+	private func saveLatestAssistantOutputToTaskNotesIfNeeded() throws {
+		guard let latestAssistantMessage = messages.last(where: {
+			$0.role == .assistant && $0.branchID == activeBranchID
+		}) else {
+			return
+		}
+
+		try saveAssistantOutputToTaskNotesIfNeeded(latestAssistantMessage)
+	}
+
+	private func saveAssistantOutputToTaskNotesIfNeeded(_ message: ChatMessage) throws {
+		guard var taskState else {
+			return
+		}
+
+		guard message.role == .assistant, message.branchID == activeBranchID else {
+			return
+		}
+
+		let outputText = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !outputText.isEmpty else {
+			return
+		}
+
+		let stageTitle = taskState.stage.title
+		let outputBlock = """
+		[\(stageTitle) output]
+		\(limitedTaskNoteText(outputText))
+		"""
+
+		if taskState.notes.contains(outputBlock) {
+			return
+		}
+
+		taskState.notes = appendTaskNote(outputBlock, to: taskState.notes)
+		try taskStateRepository.saveTaskState(taskState)
+		try reloadTaskState()
+		lastPromptPreview = makeRequestMessages().preview
+	}
+
+	private func appendTaskNote(_ note: String, to existingNotes: String) -> String {
+		let trimmedExistingNotes = existingNotes.trimmingCharacters(in: .whitespacesAndNewlines)
+		let combinedNotes = trimmedExistingNotes.isEmpty
+			? note
+			: "\(trimmedExistingNotes)\n\n\(note)"
+		let limit = 6_000
+
+		guard combinedNotes.count > limit else {
+			return combinedNotes
+		}
+
+		let remainingExistingNotesLimit = max(0, limit - note.count - 2)
+		let trimmedExistingTail = String(trimmedExistingNotes.suffix(remainingExistingNotesLimit))
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		return trimmedExistingTail.isEmpty
+			? note
+			: "\(trimmedExistingTail)\n\n\(note)"
+	}
+
+	private func limitedTaskNoteText(_ text: String, limit: Int = 3_000) -> String {
+		guard text.count > limit else {
+			return text
+		}
+
+		return String(text.suffix(limit))
+	}
+
+	private func handleBlockedTaskTransitionIfNeeded(_ command: TaskCommand) -> Bool {
+		guard taskState != nil else {
+			appendAndSave(ChatMessage(
+				role: .assistant,
+				text: renderTaskCommandResponse(prefix: "Task transition blocked: No task state is saved yet."),
+				branchID: activeBranchID
+			))
+			return true
+		}
+
+		guard let targetStage = targetStage(for: command) else {
+			appendAndSave(ChatMessage(
+				role: .assistant,
+				text: renderTaskCommandResponse(prefix: "Task transition failed: provide a valid target stage."),
+				branchID: activeBranchID
+			))
+			return true
+		}
+
+		if let blockReason = taskTransitionBlockReason(to: targetStage) {
+			appendAndSave(ChatMessage(
+				role: .assistant,
+				text: renderTaskCommandResponse(prefix: "Task transition blocked: \(blockReason)"),
+				branchID: activeBranchID
+			))
+			return true
+		}
+
+		return false
+	}
+
+	private func targetStage(for command: TaskCommand) -> TaskStage? {
+		switch command.name {
+			case "next":
+				return taskState?.stage.defaultNextStage
+			case "move", "jump":
+				return parseTaskStage(command.argument)
+			case "rework":
+				return .execution
+			case "done":
+				return .done
+			default:
+				return nil
+		}
+	}
+
+	private func taskTransitionBlockReason(to targetStage: TaskStage) -> String? {
+		guard let taskState else {
+			return "No task state is saved yet."
+		}
+
+		if taskState.isPaused {
+			return TaskTransitionError.paused(stage: taskState.stage).localizedDescription
+		}
+
+		if taskState.isCompleted {
+			return TaskTransitionError.completed.localizedDescription
+		}
+
+		if taskState.stage.canTransition(to: targetStage) {
+			return nil
+		}
+
+		return TaskTransitionError.invalid(
+			from: taskState.stage,
+			to: targetStage,
+			allowed: taskState.stage.allowedNextStages
+		).localizedDescription
+	}
+
+	private func makeTaskStageWorkInstruction(
+		from previousStage: TaskStage?,
+		to currentStage: TaskStage
+	) -> String {
+		let previousStageText = previousStage?.title ?? "Unknown"
+		let stageInstruction: String
+
+		switch currentStage {
+			case .planning:
+				stageInstruction = "Produce or update the plan only. Do not execute yet."
+			case .execution:
+				stageInstruction = "Execute the existing plan now. Use [Planning output] from the task notes as the source of truth when it is present. If [Planning output] is missing, execute the original task request with the available conversation context instead of asking the user to provide the plan again. Do not repeat the plan, do not ask for approval again, and do not switch back to planning unless the user explicitly requests replanning."
+			case .validation:
+				stageInstruction = "Validate the executed result now. Use [Execution output] from the task notes when it is present. Check gaps, risks, and remaining issues. Do not perform new implementation unless the task transitions back to Execution."
+			case .done:
+				stageInstruction = "Finish the task now with a concise final summary of what was done and the result."
+		}
+
+		return """
+		Task state transitioned from \(previousStageText) to \(currentStage.title). Work on the saved task at the current stage now. Do not ask the user to repeat the task.
+		\(stageInstruction)
+		"""
+	}
+
+	private func parseTaskStage(_ text: String) -> TaskStage? {
+		TaskStage(rawValue: text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
 	}
 
 	private func renderTaskCommandResponse(prefix: String) -> String {
 		guard let taskState else {
 			return "\(prefix)\nNo task state is saved yet."
 		}
+		let allowedTransitions = taskState.stage.allowedNextStages.isEmpty
+			? "none"
+			: taskState.stage.allowedNextStages.map(\.title).joined(separator: ", ")
 
 		return """
 		\(prefix)
 		Stage: \(taskState.stage.title)
 		Current step: \(taskState.currentStep)
 		Expected action: \(taskState.expectedAction)
+		Allowed next stages: \(allowedTransitions)
 		Paused: \(taskState.isPaused ? "yes" : "no")
 		Request: \(taskState.userRequest)
 		"""
@@ -856,6 +1085,7 @@ private struct TaskCommand {
 private enum TaskCommandError: LocalizedError {
 	case missingTaskRequest
 	case noSavedTask
+	case operationFailed(String)
 
 	var errorDescription: String? {
 		switch self {
@@ -863,6 +1093,8 @@ private enum TaskCommandError: LocalizedError {
 				return "Task request is required. Use /task start <request>."
 			case .noSavedTask:
 				return "No saved task to resume."
+			case .operationFailed(let message):
+				return message
 		}
 	}
 }

@@ -16,7 +16,6 @@ struct MemoryLayersView: View {
 	@State private var profileStackText = ""
 	@State private var profileInterestsText = ""
 	@State private var taskRequestText = ""
-	@State private var selectedTaskStage: TaskStage = .planning
 	@State private var taskCurrentStepText = ""
 	@State private var taskExpectedActionText = ""
 	@State private var taskNotesText = ""
@@ -129,12 +128,8 @@ private extension MemoryLayersView {
 
 			if let taskState = viewModel.taskState {
 				LabeledContent("Status", value: taskState.isPaused ? "Paused" : taskState.isCompleted ? "Completed" : "Active")
-
-				Picker("Stage", selection: $selectedTaskStage) {
-					ForEach(TaskStage.allCases) { stage in
-						Text(stage.title).tag(stage)
-					}
-				}
+				LabeledContent("Stage", value: taskState.stage.title)
+				LabeledContent("Allowed next", value: allowedTransitionsText(for: taskState))
 
 				TextField("Current step", text: $taskCurrentStepText, axis: .vertical)
 					.lineLimit(1...3)
@@ -146,7 +141,6 @@ private extension MemoryLayersView {
 				HStack {
 					Button("Save state") {
 						viewModel.saveTaskState(
-							stage: selectedTaskStage,
 							currentStep: taskCurrentStepText,
 							expectedAction: taskExpectedActionText,
 							notes: taskNotesText
@@ -154,6 +148,18 @@ private extension MemoryLayersView {
 					}
 
 					Spacer()
+
+					Button("Next stage") {
+						viewModel.advanceTaskStage()
+					}
+					.disabled(taskState.isPaused || taskState.isCompleted || taskState.stage.defaultNextStage == nil)
+
+					if taskState.stage == .validation {
+						Button("Rework") {
+							viewModel.reworkTask()
+						}
+						.disabled(taskState.isPaused || taskState.isCompleted)
+					}
 
 					Button("Pause") {
 						viewModel.pauseTask()
@@ -163,12 +169,12 @@ private extension MemoryLayersView {
 					Button("Resume") {
 						viewModel.resumeTask()
 					}
-					.disabled(!taskState.isPaused && !taskState.isCompleted)
+					.disabled(!taskState.isPaused || taskState.isCompleted)
 
 					Button("Done") {
 						viewModel.completeTask()
 					}
-					.disabled(taskState.isCompleted)
+					.disabled(taskState.isPaused || taskState.isCompleted || !taskState.stage.canTransition(to: .done))
 				}
 			}
 
@@ -179,7 +185,7 @@ private extension MemoryLayersView {
 		} header: {
 			Text("Task State")
 		} footer: {
-			Text("Stored separately from memory. It is injected into every prompt so the assistant can resume without asking for the task again.")
+			Text("Task lifecycle is controlled by explicit transitions. The assistant cannot skip required stages.")
 		}
 	}
 
@@ -405,7 +411,6 @@ private extension MemoryLayersView {
 
 	func loadDraftTaskState() {
 		guard let taskState = viewModel.taskState else {
-			selectedTaskStage = .planning
 			taskCurrentStepText = TaskStage.planning.defaultCurrentStep
 			taskExpectedActionText = TaskStage.planning.defaultExpectedAction
 			taskNotesText = ""
@@ -413,10 +418,14 @@ private extension MemoryLayersView {
 		}
 
 		taskRequestText = taskState.userRequest
-		selectedTaskStage = taskState.stage
 		taskCurrentStepText = taskState.currentStep
 		taskExpectedActionText = taskState.expectedAction
 		taskNotesText = taskState.notes
+	}
+
+	func allowedTransitionsText(for taskState: TaskState) -> String {
+		let stages = taskState.stage.allowedNextStages
+		return stages.isEmpty ? "none" : stages.map(\.title).joined(separator: ", ")
 	}
 
 	func saveDraftProfile() {

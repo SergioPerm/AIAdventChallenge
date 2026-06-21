@@ -26,6 +26,12 @@ final class TaskStateRepository {
 		}
 	}
 
+	func deleteAll() throws {
+		try store.writer.write { db in
+			_ = try TaskStateRecord.deleteAll(db)
+		}
+	}
+
 	func startTask(request: String) throws -> TaskState {
 		let taskState = TaskState(userRequest: request)
 		try saveTaskState(taskState)
@@ -33,6 +39,10 @@ final class TaskStateRepository {
 	}
 
 	func pauseTask(_ taskState: TaskState) throws -> TaskState {
+		if taskState.isCompleted {
+			throw TaskTransitionError.completed
+		}
+
 		var updatedTaskState = taskState
 		updatedTaskState.isPaused = true
 		updatedTaskState.expectedAction = "Task is paused. Wait for /task resume or the Resume button."
@@ -41,25 +51,45 @@ final class TaskStateRepository {
 	}
 
 	func resumeTask(_ taskState: TaskState) throws -> TaskState {
+		if taskState.isCompleted {
+			throw TaskTransitionError.completed
+		}
+
 		var updatedTaskState = taskState
 		updatedTaskState.isPaused = false
-		if updatedTaskState.stage == .done {
-			updatedTaskState.isCompleted = false
-			updatedTaskState.stage = .validation
-			updatedTaskState.currentStep = TaskStage.validation.defaultCurrentStep
-		}
 		updatedTaskState.expectedAction = updatedTaskState.stage.defaultExpectedAction
 		try saveTaskState(updatedTaskState)
 		return updatedTaskState
 	}
 
-	func completeTask(_ taskState: TaskState) throws -> TaskState {
+	func transitionTask(_ taskState: TaskState, to targetStage: TaskStage) throws -> TaskState {
+		if taskState.isPaused {
+			throw TaskTransitionError.paused(stage: taskState.stage)
+		}
+
+		if taskState.isCompleted {
+			throw TaskTransitionError.completed
+		}
+
+		let allowedStages = taskState.stage.allowedNextStages
+		guard !allowedStages.isEmpty else {
+			throw TaskTransitionError.noAllowedTransition(from: taskState.stage)
+		}
+
+		guard taskState.stage.canTransition(to: targetStage) else {
+			throw TaskTransitionError.invalid(
+				from: taskState.stage,
+				to: targetStage,
+				allowed: allowedStages
+			)
+		}
+
 		var updatedTaskState = taskState
-		updatedTaskState.stage = .done
-		updatedTaskState.currentStep = TaskStage.done.defaultCurrentStep
-		updatedTaskState.expectedAction = TaskStage.done.defaultExpectedAction
+		updatedTaskState.stage = targetStage
+		updatedTaskState.currentStep = targetStage.defaultCurrentStep
+		updatedTaskState.expectedAction = targetStage.defaultExpectedAction
 		updatedTaskState.isPaused = false
-		updatedTaskState.isCompleted = true
+		updatedTaskState.isCompleted = targetStage == .done
 		try saveTaskState(updatedTaskState)
 		return updatedTaskState
 	}

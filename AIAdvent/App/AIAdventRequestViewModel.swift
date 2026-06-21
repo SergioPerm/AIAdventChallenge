@@ -100,13 +100,11 @@ final class AIAdventRequestViewModel: ObservableObject {
 	}
 
 	func saveTaskState(
-		stage: TaskStage,
 		currentStep: String,
 		expectedAction: String,
 		notes: String
 	) {
 		agent.saveTaskState(
-			stage: stage,
 			currentStep: currentStep,
 			expectedAction: expectedAction,
 			notes: notes
@@ -119,6 +117,18 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 	func resumeTask() {
 		agent.resumeTask()
+	}
+
+	func advanceTaskStage() {
+		agent.advanceTaskStage()
+	}
+
+	func transitionTask(to stage: TaskStage) {
+		agent.transitionTask(to: stage)
+	}
+
+	func reworkTask() {
+		agent.reworkTask()
 	}
 
 	func completeTask() {
