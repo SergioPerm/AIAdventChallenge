@@ -102,6 +102,7 @@ private extension AIAdventDesktopView {
 				DesktopMetricRow(title: "Memory", value: memoryText)
 				DesktopMetricRow(title: "Profile", value: activeProfileText)
 				DesktopMetricRow(title: "Task", value: activeTaskText)
+				DesktopMetricRow(title: "Invariants", value: invariantsText)
 
 				if let warningText = viewModel.usageSummary.contextWarningText {
 					Text(warningText)
@@ -300,6 +301,10 @@ private extension AIAdventDesktopView {
 		}
 
 		return taskState.isCompleted ? "Done" : taskState.stage.title
+	}
+
+	var invariantsText: String {
+		"\(viewModel.activeInvariants.count) active"
 	}
 
 	var includedLayersText: String {

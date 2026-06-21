@@ -16,6 +16,8 @@ final class Agent: ObservableObject {
 	@Published private(set) var profiles: [UserProfile] = []
 	@Published private(set) var activeProfile: UserProfile?
 	@Published private(set) var taskState: TaskState?
+	@Published private(set) var invariants: [Invariant] = []
+	@Published private(set) var activeInvariants: [Invariant] = []
 	@Published private(set) var lastPromptPreview: String?
 	@Published private(set) var branches: [ChatBranch] = [.main]
 	@Published private(set) var activeBranchID = ChatBranch.mainID
@@ -29,6 +31,7 @@ final class Agent: ObservableObject {
 	private let memoryRepository: MemoryRepository
 	private let profileRepository: ProfileRepository
 	private let taskStateRepository: TaskStateRepository
+	private let invariantRepository: InvariantRepository
 	private let promptBuilder: PromptBuilder
 	private var usageMetrics: [ChatUsageMetrics] = []
 
@@ -37,13 +40,15 @@ final class Agent: ObservableObject {
 		historyRepository: ChatHistoryRepository,
 		memoryRepository: MemoryRepository,
 		profileRepository: ProfileRepository,
-		taskStateRepository: TaskStateRepository
+		taskStateRepository: TaskStateRepository,
+		invariantRepository: InvariantRepository
 	) {
 		self.networkClient = networkClient
 		self.historyRepository = historyRepository
 		self.memoryRepository = memoryRepository
 		self.profileRepository = profileRepository
 		self.taskStateRepository = taskStateRepository
+		self.invariantRepository = invariantRepository
 		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
 
@@ -51,12 +56,14 @@ final class Agent: ObservableObject {
 		do {
 			try historyRepository.ensureMainBranch()
 			try profileRepository.ensureDefaultProfiles()
+			try invariantRepository.ensureDefaultInvariants()
 			branches = try historyRepository.fetchBranches()
 			messages = try historyRepository.fetchMessages(branchID: activeBranchID)
 			usageMetrics = try historyRepository.fetchUsageMetrics()
 			usageSummary = ChatUsageSummary(metrics: usageMetrics)
 			try reloadProfiles()
 			try reloadTaskState()
+			try reloadInvariants()
 			try reloadMemory()
 		} catch {
 			errorText = error.localizedDescription
@@ -365,6 +372,61 @@ final class Agent: ObservableObject {
 		}
 	}
 
+	func saveInvariant(
+		title: String,
+		category: InvariantCategory,
+		rule: String,
+		rationale: String,
+		isActive: Bool
+	) {
+		let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+		let trimmedRule = rule.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		guard !trimmedTitle.isEmpty, !trimmedRule.isEmpty else {
+			errorText = "Invariant title and rule are required"
+			return
+		}
+
+		do {
+			try invariantRepository.saveInvariant(
+				Invariant(
+					title: trimmedTitle,
+					category: category,
+					rule: trimmedRule,
+					rationale: rationale.trimmingCharacters(in: .whitespacesAndNewlines),
+					isActive: isActive
+				)
+			)
+			try reloadInvariants()
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func setInvariant(_ invariant: Invariant, isActive: Bool) {
+		do {
+			try invariantRepository.setInvariant(invariant, isActive: isActive)
+			try reloadInvariants()
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func deleteInvariant(_ invariant: Invariant) {
+		do {
+			try invariantRepository.deleteInvariant(invariant)
+			try reloadInvariants()
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
 	func saveMemoryEntry(
 		layer: MemoryLayer,
 		kind: MemoryEntryKind,
@@ -599,6 +661,7 @@ final class Agent: ObservableObject {
 			assistantPromptSettings: assistantPromptSettings,
 			activeProfile: activeProfile,
 			taskState: taskState,
+			activeInvariants: activeInvariants,
 			settings: memoryLayerSettings,
 			longTermMemory: longTermMemory,
 			workingMemory: workingMemory,
@@ -616,6 +679,11 @@ final class Agent: ObservableObject {
 
 	private func reloadTaskState() throws {
 		taskState = try taskStateRepository.fetchLatestTaskState()
+	}
+
+	private func reloadInvariants() throws {
+		invariants = try invariantRepository.fetchInvariants()
+		activeInvariants = try invariantRepository.fetchActiveInvariants()
 	}
 
 	private func reloadMemory() throws {

@@ -138,7 +138,7 @@ private extension AIAdventRequestView {
 			HStack(spacing: 12) {
 				MetricColumn(title: "Task", value: activeTaskText)
 				MetricColumn(title: "Task state", value: taskStatusText)
-				MetricColumn(title: "Expected", value: taskExpectedText)
+				MetricColumn(title: "Invariants", value: invariantsText)
 			}
 
 			if let warningText = viewModel.usageSummary.contextWarningText {
@@ -271,6 +271,10 @@ private extension AIAdventRequestView {
 		}
 
 		return expectedAction
+	}
+
+	var invariantsText: String {
+		"\(viewModel.activeInvariants.count) active"
 	}
 
 	var includedLayersText: String {

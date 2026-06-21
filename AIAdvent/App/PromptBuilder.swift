@@ -23,6 +23,7 @@ struct PromptBuilder {
 		assistantPromptSettings: AssistantPromptSettings,
 		activeProfile: UserProfile?,
 		taskState: TaskState?,
+		activeInvariants: [Invariant],
 		settings: MemoryLayerSettings,
 		longTermMemory: [MemoryEntry],
 		workingMemory: [MemoryEntry],
@@ -35,6 +36,7 @@ struct PromptBuilder {
 			assistantPromptSettings: assistantPromptSettings,
 			activeProfile: activeProfile,
 			taskState: taskState,
+			activeInvariants: activeInvariants,
 			settings: settings,
 			longTermMemory: longTermMemory,
 			workingMemory: workingMemory,
@@ -64,6 +66,7 @@ struct PromptBuilder {
 		assistantPromptSettings: AssistantPromptSettings,
 		activeProfile: UserProfile?,
 		taskState: TaskState?,
+		activeInvariants: [Invariant],
 		settings: MemoryLayerSettings,
 		longTermMemory: [MemoryEntry],
 		workingMemory: [MemoryEntry],
@@ -74,6 +77,7 @@ struct PromptBuilder {
 			assistantPromptSettings.systemInstructions,
 			activeProfile?.promptText ?? "",
 			taskState?.promptText ?? "",
+			makeInvariantBlock(activeInvariants),
 			Self.memoryUsageRules,
 		]
 
@@ -120,6 +124,34 @@ struct PromptBuilder {
 
 		return """
 		[\(title)]
+		\(lines)
+		"""
+	}
+
+	private func makeInvariantBlock(_ invariants: [Invariant]) -> String {
+		guard !invariants.isEmpty else {
+			return ""
+		}
+
+		let lines = invariants
+			.sorted { lhs, rhs in
+				if lhs.category.rawValue == rhs.category.rawValue {
+					return lhs.title < rhs.title
+				}
+				return lhs.category.rawValue < rhs.category.rawValue
+			}
+			.map(\.promptLine)
+			.joined(separator: "\n")
+
+		return """
+		[Invariants]
+		These rules are mandatory. Before proposing a solution, check them explicitly.
+		If the user asks for something that violates an invariant:
+		- refuse the conflicting part;
+		- name the invariant that blocks it;
+		- briefly explain why;
+		- offer the closest allowed alternative.
+
 		\(lines)
 		"""
 	}

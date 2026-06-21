@@ -231,6 +231,24 @@ extension StockPersistentStore: PersistentStore {
 					"updatedAt",
 				])
 			}
+			migrator.registerMigration("createAssistantInvariants") { db in
+				try db.create(table: "assistant_invariants", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("title", .text).notNull()
+					table.column("category", .text).notNull()
+					table.column("rule", .text).notNull()
+					table.column("rationale", .text).notNull()
+					table.column("isActive", .boolean).notNull()
+					table.column("createdAt", .double).notNull()
+					table.column("updatedAt", .double).notNull()
+				}
+
+				try db.create(index: "assistant_invariants_active", on: "assistant_invariants", columns: [
+					"isActive",
+					"category",
+					"title",
+				])
+			}
 			try migrator.migrate(pool)
 		} catch {
 			assertionFailure("DB migrate error: \(error)")

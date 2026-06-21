@@ -26,12 +26,14 @@ final class MainCoordinator: Coordinator {
 		let memoryRepository = MemoryRepository(store: store)
 		let profileRepository = ProfileRepository(store: store)
 		let taskStateRepository = TaskStateRepository(store: store)
+		let invariantRepository = InvariantRepository(store: store)
 		let agent = Agent(
 			networkClient: networkClient,
 			historyRepository: historyRepository,
 			memoryRepository: memoryRepository,
 			profileRepository: profileRepository,
-			taskStateRepository: taskStateRepository
+			taskStateRepository: taskStateRepository,
+			invariantRepository: invariantRepository
 		)
 		let viewModel = AIAdventRequestViewModel(agent: agent)
 

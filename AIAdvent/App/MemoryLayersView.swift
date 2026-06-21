@@ -20,6 +20,11 @@ struct MemoryLayersView: View {
 	@State private var taskCurrentStepText = ""
 	@State private var taskExpectedActionText = ""
 	@State private var taskNotesText = ""
+	@State private var invariantTitleText = ""
+	@State private var selectedInvariantCategory: InvariantCategory = .technicalDecision
+	@State private var invariantRuleText = ""
+	@State private var invariantRationaleText = ""
+	@State private var invariantIsActive = true
 
 	var body: some View {
 		NavigationStack {
@@ -27,6 +32,7 @@ struct MemoryLayersView: View {
 				layerToggles
 				profilesSection
 				taskStateSection
+				invariantsSection
 				assistantInstructionsSection
 				addEntrySection
 				memorySection(title: "Short-term", layer: .shortTerm, entries: viewModel.shortTermMemory)
@@ -204,6 +210,62 @@ private extension MemoryLayersView {
 			Text("Assistant instructions")
 		} footer: {
 			Text("Stored separately from memory. Memory layer rules are handled internally by the prompt builder.")
+		}
+	}
+
+	var invariantsSection: some View {
+		Section {
+			Picker("Category", selection: $selectedInvariantCategory) {
+				ForEach(InvariantCategory.allCases) { category in
+					Text(category.title).tag(category)
+				}
+			}
+
+			TextField("Title", text: $invariantTitleText)
+			TextField("Rule", text: $invariantRuleText, axis: .vertical)
+				.lineLimit(2...5)
+			TextField("Rationale", text: $invariantRationaleText, axis: .vertical)
+				.lineLimit(2...4)
+			Toggle("Active", isOn: $invariantIsActive)
+
+			Button("Save invariant") {
+				viewModel.saveInvariant(
+					title: invariantTitleText,
+					category: selectedInvariantCategory,
+					rule: invariantRuleText,
+					rationale: invariantRationaleText,
+					isActive: invariantIsActive
+				)
+				invariantTitleText = ""
+				invariantRuleText = ""
+				invariantRationaleText = ""
+				invariantIsActive = true
+			}
+			.disabled(
+				invariantTitleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+				invariantRuleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+			)
+
+			if viewModel.invariants.isEmpty {
+				Text("No invariants yet")
+					.foregroundStyle(.secondary)
+			} else {
+				ForEach(viewModel.invariants) { invariant in
+					InvariantRow(
+						invariant: invariant,
+						onToggle: { isActive in
+							viewModel.setInvariant(invariant, isActive: isActive)
+						},
+						onDelete: {
+							viewModel.deleteInvariant(invariant)
+						}
+					)
+				}
+			}
+		} header: {
+			Text("Invariants")
+		} footer: {
+			Text("Active invariants are mandatory and are injected into every prompt. They are stronger than memory and profile preferences.")
 		}
 	}
 
@@ -409,6 +471,54 @@ private struct MemoryEntryRow: View {
 			Text(entry.value)
 				.foregroundStyle(.primary)
 				.textSelection(.enabled)
+
+			Button(role: .destructive, action: onDelete) {
+				Text("Delete")
+			}
+			.buttonStyle(.borderless)
+			.font(.caption)
+		}
+		.padding(.vertical, 4)
+	}
+}
+
+private struct InvariantRow: View {
+	let invariant: Invariant
+	let onToggle: (Bool) -> Void
+	let onDelete: () -> Void
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 6) {
+			HStack(alignment: .top) {
+				VStack(alignment: .leading, spacing: 3) {
+					Text(invariant.title)
+						.font(.body.weight(.semibold))
+					Text(invariant.category.title)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+
+				Spacer()
+
+				Toggle(
+					"Active",
+					isOn: Binding(
+						get: { invariant.isActive },
+						set: onToggle
+					)
+				)
+				.labelsHidden()
+			}
+
+			Text(invariant.rule)
+				.textSelection(.enabled)
+
+			if !invariant.rationale.isEmpty {
+				Text(invariant.rationale)
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.textSelection(.enabled)
+			}
 
 			Button(role: .destructive, action: onDelete) {
 				Text("Delete")

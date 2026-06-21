@@ -18,6 +18,8 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published private(set) var profiles: [UserProfile] = []
 	@Published private(set) var activeProfile: UserProfile?
 	@Published private(set) var taskState: TaskState?
+	@Published private(set) var invariants: [Invariant] = []
+	@Published private(set) var activeInvariants: [Invariant] = []
 	@Published private(set) var lastPromptPreview: String?
 	@Published private(set) var branches: [ChatBranch] = [.main]
 	@Published private(set) var activeBranchID: String = ChatBranch.mainID
@@ -123,6 +125,30 @@ final class AIAdventRequestViewModel: ObservableObject {
 		agent.completeTask()
 	}
 
+	func saveInvariant(
+		title: String,
+		category: InvariantCategory,
+		rule: String,
+		rationale: String,
+		isActive: Bool
+	) {
+		agent.saveInvariant(
+			title: title,
+			category: category,
+			rule: rule,
+			rationale: rationale,
+			isActive: isActive
+		)
+	}
+
+	func setInvariant(_ invariant: Invariant, isActive: Bool) {
+		agent.setInvariant(invariant, isActive: isActive)
+	}
+
+	func deleteInvariant(_ invariant: Invariant) {
+		agent.deleteInvariant(invariant)
+	}
+
 	func saveMemoryEntry(
 		layer: MemoryLayer,
 		kind: MemoryEntryKind,
@@ -185,6 +211,12 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 		agent.$taskState
 			.assign(to: &$taskState)
+
+		agent.$invariants
+			.assign(to: &$invariants)
+
+		agent.$activeInvariants
+			.assign(to: &$activeInvariants)
 
 		agent.$lastPromptPreview
 			.assign(to: &$lastPromptPreview)
