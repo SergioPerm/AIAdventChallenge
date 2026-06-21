@@ -8,11 +8,19 @@ struct MemoryLayersView: View {
 	@State private var keyText = ""
 	@State private var valueText = ""
 	@State private var systemInstructionsText = ""
+	@State private var profileNameText = ""
+	@State private var profilePersonaText = ""
+	@State private var profileStyleText = ""
+	@State private var profileFormatText = ""
+	@State private var profileRulesText = ""
+	@State private var profileStackText = ""
+	@State private var profileInterestsText = ""
 
 	var body: some View {
 		NavigationStack {
 			List {
 				layerToggles
+				profilesSection
 				assistantInstructionsSection
 				addEntrySection
 				memorySection(title: "Short-term", layer: .shortTerm, entries: viewModel.shortTermMemory)
@@ -24,9 +32,13 @@ struct MemoryLayersView: View {
 			.navigationTitle("Memory Layers")
 			.onAppear {
 				loadDraftInstructions()
+				loadDraftProfile()
 			}
 			.onChange(of: viewModel.assistantPromptSettings) { _ in
 				loadDraftInstructions()
+			}
+			.onChange(of: viewModel.activeProfile) { _ in
+				loadDraftProfile()
 			}
 		}
 	}
@@ -44,6 +56,53 @@ private extension MemoryLayersView {
 					)
 				)
 			}
+		}
+	}
+
+	var profilesSection: some View {
+		Section {
+			Picker(
+				"Active profile",
+				selection: Binding(
+					get: { viewModel.activeProfile?.id ?? "" },
+					set: { viewModel.selectProfile($0) }
+				)
+			) {
+				ForEach(viewModel.profiles) { profile in
+					Text(profile.name).tag(profile.id)
+				}
+			}
+			.disabled(viewModel.profiles.isEmpty)
+
+			profileField("Name", text: $profileNameText, lineLimit: 1...1)
+			profileField("Persona", text: $profilePersonaText)
+			profileField("Style", text: $profileStyleText)
+			profileField("Format", text: $profileFormatText)
+			profileField("Rules", text: $profileRulesText)
+			profileField("Tech stack", text: $profileStackText)
+			profileField("Interests", text: $profileInterestsText)
+
+			HStack {
+				Button("Save profile") {
+					saveDraftProfile()
+				}
+				.disabled(viewModel.activeProfile == nil || profileNameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+				Spacer()
+
+				Button("New") {
+					viewModel.createProfile()
+				}
+
+				Button("Delete", role: .destructive) {
+					viewModel.deleteActiveProfile()
+				}
+				.disabled(viewModel.profiles.count <= 1)
+			}
+		} header: {
+			Text("Profiles")
+		} footer: {
+			Text("The active profile is injected into every request independently from memory layer toggles.")
 		}
 	}
 
@@ -188,6 +247,60 @@ private extension MemoryLayersView {
 
 	func loadDraftInstructions() {
 		systemInstructionsText = viewModel.assistantPromptSettings.systemInstructions
+	}
+
+	func loadDraftProfile() {
+		guard let activeProfile = viewModel.activeProfile else {
+			profileNameText = ""
+			profilePersonaText = ""
+			profileStyleText = ""
+			profileFormatText = ""
+			profileRulesText = ""
+			profileStackText = ""
+			profileInterestsText = ""
+			return
+		}
+
+		profileNameText = activeProfile.name
+		profilePersonaText = activeProfile.persona
+		profileStyleText = activeProfile.responseStyle
+		profileFormatText = activeProfile.responseFormat
+		profileRulesText = activeProfile.rules
+		profileStackText = activeProfile.techStack
+		profileInterestsText = activeProfile.interests
+	}
+
+	func saveDraftProfile() {
+		guard let activeProfile = viewModel.activeProfile else {
+			return
+		}
+
+		let updatedProfile = UserProfile(
+			id: activeProfile.id,
+			name: profileNameText,
+			persona: profilePersonaText,
+			responseStyle: profileStyleText,
+			responseFormat: profileFormatText,
+			rules: profileRulesText,
+			techStack: profileStackText,
+			interests: profileInterestsText,
+			createdAt: activeProfile.createdAt
+		)
+		viewModel.saveProfile(updatedProfile)
+	}
+
+	func profileField(
+		_ title: String,
+		text: Binding<String>,
+		lineLimit: ClosedRange<Int> = 2...4
+	) -> some View {
+		VStack(alignment: .leading, spacing: 6) {
+			Text(title)
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+			TextField(title, text: text, axis: .vertical)
+				.lineLimit(lineLimit)
+		}
 	}
 }
 

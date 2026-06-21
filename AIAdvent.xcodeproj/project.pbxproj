@@ -47,6 +47,7 @@
 		A1AD00012F00000000000045 /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000044 /* Agent.swift */; };
 		A1AD00012F00000000000047 /* AIAdventModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000046 /* AIAdventModel.swift */; };
 		A1AD00012F00000000000049 /* ChatUsageMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000048 /* ChatUsageMetrics.swift */; };
+		A1AD00012F0000000000004E /* ProfileRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004D /* ProfileRepository.swift */; };
 		B143CF972667A9CF0011AC35 /* NavigationBackButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */; };
 		B182BFEC2662AA62001AA997 /* DefaultRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEB2662AA62001AA997 /* DefaultRouter.swift */; };
 		B182BFEF2662AAD5001AA997 /* Coordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEE2662AAD5001AA997 /* Coordinator.swift */; };
@@ -76,6 +77,7 @@
 		C0DE00012F00000000000029 /* MemoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000021 /* MemoryRepository.swift */; };
 		C0DE00012F0000000000002A /* PromptBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000022 /* PromptBuilder.swift */; };
 		C0DE00012F0000000000002B /* MemoryLayersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000023 /* MemoryLayersView.swift */; };
+		C0DE00012F0000000000002C /* ProfileRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004D /* ProfileRepository.swift */; };
 		C0DE00012F00000000000019 /* NetworkClient in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001C /* NetworkClient */; };
 		C0DE00012F0000000000001A /* PersistentStore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001D /* PersistentStore */; };
 		C0DE00012F0000000000001B /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001E /* GRDB */; };
@@ -147,6 +149,7 @@
 		A1AD00012F00000000000044 /* Agent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agent.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000046 /* AIAdventModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventModel.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000048 /* ChatUsageMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatUsageMetrics.swift; sourceTree = "<group>"; };
+		A1AD00012F0000000000004D /* ProfileRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileRepository.swift; sourceTree = "<group>"; };
 		B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBackButton.swift; sourceTree = "<group>"; };
 		B143CF982667AAE20011AC35 /* UIImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIImage.swift; sourceTree = "<group>"; };
 		B163FEFC2681C42400FF3A40 /* Array.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Array.swift; sourceTree = "<group>"; };
@@ -369,6 +372,7 @@
 				A1AD00012F00000000000048 /* ChatUsageMetrics.swift */,
 				C0DE00012F00000000000020 /* MemoryModels.swift */,
 				C0DE00012F00000000000021 /* MemoryRepository.swift */,
+				A1AD00012F0000000000004D /* ProfileRepository.swift */,
 				C0DE00012F00000000000022 /* PromptBuilder.swift */,
 				C0DE00012F00000000000023 /* MemoryLayersView.swift */,
 				A1AD00012F00000000000007 /* ResponseView.swift */,
@@ -580,6 +584,7 @@
 				A1AD00012F00000000000049 /* ChatUsageMetrics.swift in Sources */,
 				C0DE00012F00000000000024 /* MemoryModels.swift in Sources */,
 				C0DE00012F00000000000025 /* MemoryRepository.swift in Sources */,
+				A1AD00012F0000000000004E /* ProfileRepository.swift in Sources */,
 				C0DE00012F00000000000026 /* PromptBuilder.swift in Sources */,
 				C0DE00012F00000000000027 /* MemoryLayersView.swift in Sources */,
 				C0DE00012F0000000000000F /* PlatformSwiftUI.swift in Sources */,
@@ -637,6 +642,7 @@
 				C0DE00012F00000000000017 /* ChatUsageMetrics.swift in Sources */,
 				C0DE00012F00000000000028 /* MemoryModels.swift in Sources */,
 				C0DE00012F00000000000029 /* MemoryRepository.swift in Sources */,
+				C0DE00012F0000000000002C /* ProfileRepository.swift in Sources */,
 				C0DE00012F0000000000002A /* PromptBuilder.swift in Sources */,
 				C0DE00012F0000000000002B /* MemoryLayersView.swift in Sources */,
 			);

@@ -21,6 +21,7 @@ struct PromptBuilder {
 
 	func build(
 		assistantPromptSettings: AssistantPromptSettings,
+		activeProfile: UserProfile?,
 		settings: MemoryLayerSettings,
 		longTermMemory: [MemoryEntry],
 		workingMemory: [MemoryEntry],
@@ -30,6 +31,7 @@ struct PromptBuilder {
 	) -> PromptBuildResult {
 		let systemText = makeSystemText(
 			assistantPromptSettings: assistantPromptSettings,
+			activeProfile: activeProfile,
 			settings: settings,
 			longTermMemory: longTermMemory,
 			workingMemory: workingMemory,
@@ -51,6 +53,7 @@ struct PromptBuilder {
 
 	private func makeSystemText(
 		assistantPromptSettings: AssistantPromptSettings,
+		activeProfile: UserProfile?,
 		settings: MemoryLayerSettings,
 		longTermMemory: [MemoryEntry],
 		workingMemory: [MemoryEntry],
@@ -59,6 +62,7 @@ struct PromptBuilder {
 	) -> String {
 		var sections = [
 			assistantPromptSettings.systemInstructions,
+			activeProfile?.promptText ?? "",
 			Self.memoryUsageRules,
 		]
 

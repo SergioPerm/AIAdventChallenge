@@ -44,10 +44,12 @@ private final class AIAdventMacContainer: ObservableObject {
 			)
 			let historyRepository = ChatHistoryRepository(store: store)
 			let memoryRepository = MemoryRepository(store: store)
+			let profileRepository = ProfileRepository(store: store)
 			let agent = Agent(
 				networkClient: networkClient,
 				historyRepository: historyRepository,
-				memoryRepository: memoryRepository
+				memoryRepository: memoryRepository,
+				profileRepository: profileRepository
 			)
 			viewModel = AIAdventRequestViewModel(agent: agent)
 		} catch {

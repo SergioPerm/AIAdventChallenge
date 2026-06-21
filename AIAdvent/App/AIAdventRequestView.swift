@@ -132,7 +132,7 @@ private extension AIAdventRequestView {
 			HStack(spacing: 12) {
 				MetricColumn(title: "Layers", value: includedLayersText)
 				MetricColumn(title: "Memory", value: memoryText)
-				MetricColumn(title: "Prompt", value: promptPreviewText)
+				MetricColumn(title: "Profile", value: activeProfileText)
 			}
 
 			if let warningText = viewModel.usageSummary.contextWarningText {
@@ -238,8 +238,8 @@ private extension AIAdventRequestView {
 		return "\(count) items"
 	}
 
-	var promptPreviewText: String {
-		viewModel.lastPromptPreview == nil ? "not built" : "ready"
+	var activeProfileText: String {
+		viewModel.activeProfile?.name ?? "off"
 	}
 
 	var includedLayersText: String {

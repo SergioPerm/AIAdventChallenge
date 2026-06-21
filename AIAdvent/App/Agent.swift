@@ -13,6 +13,8 @@ final class Agent: ObservableObject {
 	@Published private(set) var memoryEvents: [MemoryEvent] = []
 	@Published private(set) var memoryLayerSettings = MemoryLayerSettings()
 	@Published private(set) var assistantPromptSettings = AssistantPromptSettings()
+	@Published private(set) var profiles: [UserProfile] = []
+	@Published private(set) var activeProfile: UserProfile?
 	@Published private(set) var lastPromptPreview: String?
 	@Published private(set) var branches: [ChatBranch] = [.main]
 	@Published private(set) var activeBranchID = ChatBranch.mainID
@@ -24,27 +26,32 @@ final class Agent: ObservableObject {
 	private let networkClient: NetworkClient
 	private let historyRepository: ChatHistoryRepository
 	private let memoryRepository: MemoryRepository
+	private let profileRepository: ProfileRepository
 	private let promptBuilder: PromptBuilder
 	private var usageMetrics: [ChatUsageMetrics] = []
 
 	init(
 		networkClient: NetworkClient,
 		historyRepository: ChatHistoryRepository,
-		memoryRepository: MemoryRepository
+		memoryRepository: MemoryRepository,
+		profileRepository: ProfileRepository
 	) {
 		self.networkClient = networkClient
 		self.historyRepository = historyRepository
 		self.memoryRepository = memoryRepository
+		self.profileRepository = profileRepository
 		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
 
 	func loadHistory() {
 		do {
 			try historyRepository.ensureMainBranch()
+			try profileRepository.ensureDefaultProfiles()
 			branches = try historyRepository.fetchBranches()
 			messages = try historyRepository.fetchMessages(branchID: activeBranchID)
 			usageMetrics = try historyRepository.fetchUsageMetrics()
 			usageSummary = ChatUsageSummary(metrics: usageMetrics)
+			try reloadProfiles()
 			try reloadMemory()
 		} catch {
 			errorText = error.localizedDescription
@@ -185,6 +192,74 @@ final class Agent: ObservableObject {
 		}
 	}
 
+	func setActiveProfile(_ profileID: String) {
+		do {
+			try profileRepository.setActiveProfile(id: profileID)
+			try reloadProfiles()
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func createProfile() {
+		let profile = UserProfile(
+			name: "New profile",
+			persona: "Describe this user.",
+			responseStyle: "Describe the preferred tone.",
+			responseFormat: "Describe the preferred answer format.",
+			rules: "Describe constraints and boundaries.",
+			techStack: "",
+			interests: ""
+		)
+
+		do {
+			try profileRepository.saveProfile(profile)
+			try profileRepository.setActiveProfile(id: profile.id)
+			try reloadProfiles()
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func saveProfile(_ profile: UserProfile) {
+		let trimmedName = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !trimmedName.isEmpty else {
+			errorText = "Profile name is required"
+			return
+		}
+
+		var normalizedProfile = profile
+		normalizedProfile.name = trimmedName
+
+		do {
+			try profileRepository.saveProfile(normalizedProfile)
+			try reloadProfiles()
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func deleteActiveProfile() {
+		guard let activeProfile else {
+			return
+		}
+
+		do {
+			try profileRepository.deleteProfile(id: activeProfile.id)
+			try reloadProfiles()
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
 	func saveMemoryEntry(
 		layer: MemoryLayer,
 		kind: MemoryEntryKind,
@@ -317,6 +392,7 @@ final class Agent: ObservableObject {
 	private func makeRequestMessages() -> PromptBuildResult {
 		promptBuilder.build(
 			assistantPromptSettings: assistantPromptSettings,
+			activeProfile: activeProfile,
 			settings: memoryLayerSettings,
 			longTermMemory: longTermMemory,
 			workingMemory: workingMemory,
@@ -324,6 +400,11 @@ final class Agent: ObservableObject {
 			shortTermSummary: shortTermSummary,
 			messages: messages
 		)
+	}
+
+	private func reloadProfiles() throws {
+		profiles = try profileRepository.fetchProfiles()
+		activeProfile = try profileRepository.fetchActiveProfile()
 	}
 
 	private func reloadMemory() throws {

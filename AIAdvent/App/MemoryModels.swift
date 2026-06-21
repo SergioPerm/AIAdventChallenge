@@ -19,6 +19,94 @@ struct AssistantPromptSettings: Codable, Equatable {
 	}
 }
 
+struct UserProfile: Codable, Equatable, Identifiable {
+	static let developer = UserProfile(
+		id: "developer",
+		name: "Developer",
+		persona: "iOS/macOS developer building an AI assistant.",
+		responseStyle: "Short, technical, direct.",
+		responseFormat: "Prefer bullet lists, concrete steps, and code-oriented examples.",
+		rules: "Do not over-explain obvious details. Mention tradeoffs and risks when relevant.",
+		techStack: "Swift, SwiftUI, GRDB, OpenAI API, macOS/iOS.",
+		interests: "AI agents, memory layers, personalization, desktop adaptation.",
+		createdAt: Date(timeIntervalSince1970: 0),
+		updatedAt: Date(timeIntervalSince1970: 0)
+	)
+	static let beginner = UserProfile(
+		id: "beginner",
+		name: "Beginner",
+		persona: "Beginner learning AI agents and app development.",
+		responseStyle: "Friendly, simple, patient.",
+		responseFormat: "Prefer step-by-step explanations with small examples.",
+		rules: "Avoid jargon unless it is explained. Do not skip setup context.",
+		techStack: "Swift, SwiftUI, OpenAI API.",
+		interests: "Understanding how assistants remember and adapt.",
+		createdAt: Date(timeIntervalSince1970: 0),
+		updatedAt: Date(timeIntervalSince1970: 0)
+	)
+
+	let id: String
+	var name: String
+	var persona: String
+	var responseStyle: String
+	var responseFormat: String
+	var rules: String
+	var techStack: String
+	var interests: String
+	let createdAt: Date
+	var updatedAt: Date
+
+	init(
+		id: String = UUID().uuidString,
+		name: String,
+		persona: String = "",
+		responseStyle: String = "",
+		responseFormat: String = "",
+		rules: String = "",
+		techStack: String = "",
+		interests: String = "",
+		createdAt: Date = Date(),
+		updatedAt: Date = Date()
+	) {
+		self.id = id
+		self.name = name
+		self.persona = persona
+		self.responseStyle = responseStyle
+		self.responseFormat = responseFormat
+		self.rules = rules
+		self.techStack = techStack
+		self.interests = interests
+		self.createdAt = createdAt
+		self.updatedAt = updatedAt
+	}
+
+	var promptText: String {
+		let sections = [
+			("Name", name),
+			("Persona", persona),
+			("Response style", responseStyle),
+			("Response format", responseFormat),
+			("Rules and constraints", rules),
+			("Tech stack", techStack),
+			("Interests", interests),
+		]
+			.map { title, value in
+				let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
+				return trimmedValue.isEmpty ? nil : "[\(title)]\n\(trimmedValue)"
+			}
+			.compactMap { $0 }
+
+		guard !sections.isEmpty else {
+			return ""
+		}
+
+		return """
+		[User profile]
+		\(sections.joined(separator: "\n\n"))
+		"""
+	}
+}
+
 enum MemoryLayer: String, Codable, CaseIterable, Identifiable {
 	case shortTerm
 	case working

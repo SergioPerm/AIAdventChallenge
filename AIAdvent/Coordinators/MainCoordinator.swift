@@ -24,10 +24,12 @@ final class MainCoordinator: Coordinator {
 		let store: PersistentStore = AppDI.resolve()
 		let historyRepository = ChatHistoryRepository(store: store)
 		let memoryRepository = MemoryRepository(store: store)
+		let profileRepository = ProfileRepository(store: store)
 		let agent = Agent(
 			networkClient: networkClient,
 			historyRepository: historyRepository,
-			memoryRepository: memoryRepository
+			memoryRepository: memoryRepository,
+			profileRepository: profileRepository
 		)
 		let viewModel = AIAdventRequestViewModel(agent: agent)
 

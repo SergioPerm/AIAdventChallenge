@@ -193,6 +193,26 @@ extension StockPersistentStore: PersistentStore {
 					]
 				)
 			}
+			migrator.registerMigration("createUserProfiles") { db in
+				try db.create(table: "user_profiles", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("name", .text).notNull()
+					table.column("persona", .text).notNull()
+					table.column("responseStyle", .text).notNull()
+					table.column("responseFormat", .text).notNull()
+					table.column("rules", .text).notNull()
+					table.column("techStack", .text).notNull()
+					table.column("interests", .text).notNull()
+					table.column("createdAt", .double).notNull()
+					table.column("updatedAt", .double).notNull()
+				}
+
+				try db.create(table: "app_profile_settings", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("activeProfileID", .text).notNull()
+					table.column("updatedAt", .double).notNull()
+				}
+			}
 			try migrator.migrate(pool)
 		} catch {
 			assertionFailure("DB migrate error: \(error)")

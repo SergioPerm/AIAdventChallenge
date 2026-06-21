@@ -58,6 +58,20 @@ private extension AIAdventDesktopView {
 				}
 				.disabled(viewModel.isLoading)
 
+				Picker(
+					"Profile",
+					selection: Binding(
+						get: { viewModel.activeProfile?.id ?? "" },
+						set: { viewModel.selectProfile($0) }
+					)
+				) {
+					ForEach(viewModel.profiles) { profile in
+						Text(profile.name)
+							.tag(profile.id)
+					}
+				}
+				.disabled(viewModel.profiles.isEmpty)
+
 				SecureField("API key", text: $viewModel.apiKey)
 					.platformPasswordInput()
 			}
@@ -86,6 +100,7 @@ private extension AIAdventDesktopView {
 				DesktopMetricRow(title: "Cost", value: costText(viewModel.usageSummary.accumulatedCost))
 				DesktopMetricRow(title: "Context", value: contextText)
 				DesktopMetricRow(title: "Memory", value: memoryText)
+				DesktopMetricRow(title: "Profile", value: activeProfileText)
 
 				if let warningText = viewModel.usageSummary.contextWarningText {
 					Text(warningText)
@@ -102,7 +117,7 @@ private extension AIAdventDesktopView {
 			VStack(alignment: .leading, spacing: 2) {
 				Text("AI Agent")
 					.font(.headline)
-				Text("\(viewModel.selectedModel.title) · memory \(includedLayersText)")
+				Text("\(viewModel.selectedModel.title) · \(activeProfileText) · memory \(includedLayersText)")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}
@@ -268,6 +283,10 @@ private extension AIAdventDesktopView {
 	var memoryText: String {
 		let count = viewModel.shortTermMemory.count + viewModel.workingMemory.count + viewModel.longTermMemory.count
 		return "\(count) items"
+	}
+
+	var activeProfileText: String {
+		viewModel.activeProfile?.name ?? "No profile"
 	}
 
 	var includedLayersText: String {
