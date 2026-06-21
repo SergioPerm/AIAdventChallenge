@@ -17,6 +17,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published private(set) var assistantPromptSettings: AssistantPromptSettings = AssistantPromptSettings()
 	@Published private(set) var profiles: [UserProfile] = []
 	@Published private(set) var activeProfile: UserProfile?
+	@Published private(set) var taskState: TaskState?
 	@Published private(set) var lastPromptPreview: String?
 	@Published private(set) var branches: [ChatBranch] = [.main]
 	@Published private(set) var activeBranchID: String = ChatBranch.mainID
@@ -92,6 +93,36 @@ final class AIAdventRequestViewModel: ObservableObject {
 		agent.deleteActiveProfile()
 	}
 
+	func startTask(_ request: String) {
+		agent.startTask(request)
+	}
+
+	func saveTaskState(
+		stage: TaskStage,
+		currentStep: String,
+		expectedAction: String,
+		notes: String
+	) {
+		agent.saveTaskState(
+			stage: stage,
+			currentStep: currentStep,
+			expectedAction: expectedAction,
+			notes: notes
+		)
+	}
+
+	func pauseTask() {
+		agent.pauseTask()
+	}
+
+	func resumeTask() {
+		agent.resumeTask()
+	}
+
+	func completeTask() {
+		agent.completeTask()
+	}
+
 	func saveMemoryEntry(
 		layer: MemoryLayer,
 		kind: MemoryEntryKind,
@@ -151,6 +182,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 		agent.$activeProfile
 			.assign(to: &$activeProfile)
+
+		agent.$taskState
+			.assign(to: &$taskState)
 
 		agent.$lastPromptPreview
 			.assign(to: &$lastPromptPreview)

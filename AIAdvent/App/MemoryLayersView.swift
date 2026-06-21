@@ -15,12 +15,18 @@ struct MemoryLayersView: View {
 	@State private var profileRulesText = ""
 	@State private var profileStackText = ""
 	@State private var profileInterestsText = ""
+	@State private var taskRequestText = ""
+	@State private var selectedTaskStage: TaskStage = .planning
+	@State private var taskCurrentStepText = ""
+	@State private var taskExpectedActionText = ""
+	@State private var taskNotesText = ""
 
 	var body: some View {
 		NavigationStack {
 			List {
 				layerToggles
 				profilesSection
+				taskStateSection
 				assistantInstructionsSection
 				addEntrySection
 				memorySection(title: "Short-term", layer: .shortTerm, entries: viewModel.shortTermMemory)
@@ -33,12 +39,16 @@ struct MemoryLayersView: View {
 			.onAppear {
 				loadDraftInstructions()
 				loadDraftProfile()
+				loadDraftTaskState()
 			}
 			.onChange(of: viewModel.assistantPromptSettings) { _ in
 				loadDraftInstructions()
 			}
 			.onChange(of: viewModel.activeProfile) { _ in
 				loadDraftProfile()
+			}
+			.onChange(of: viewModel.taskState) { _ in
+				loadDraftTaskState()
 			}
 		}
 	}
@@ -103,6 +113,67 @@ private extension MemoryLayersView {
 			Text("Profiles")
 		} footer: {
 			Text("The active profile is injected into every request independently from memory layer toggles.")
+		}
+	}
+
+	var taskStateSection: some View {
+		Section {
+			TextField("Task request", text: $taskRequestText, axis: .vertical)
+				.lineLimit(2...5)
+
+			if let taskState = viewModel.taskState {
+				LabeledContent("Status", value: taskState.isPaused ? "Paused" : taskState.isCompleted ? "Completed" : "Active")
+
+				Picker("Stage", selection: $selectedTaskStage) {
+					ForEach(TaskStage.allCases) { stage in
+						Text(stage.title).tag(stage)
+					}
+				}
+
+				TextField("Current step", text: $taskCurrentStepText, axis: .vertical)
+					.lineLimit(1...3)
+				TextField("Expected action", text: $taskExpectedActionText, axis: .vertical)
+					.lineLimit(2...4)
+				TextField("Notes", text: $taskNotesText, axis: .vertical)
+					.lineLimit(2...5)
+
+				HStack {
+					Button("Save state") {
+						viewModel.saveTaskState(
+							stage: selectedTaskStage,
+							currentStep: taskCurrentStepText,
+							expectedAction: taskExpectedActionText,
+							notes: taskNotesText
+						)
+					}
+
+					Spacer()
+
+					Button("Pause") {
+						viewModel.pauseTask()
+					}
+					.disabled(taskState.isPaused || taskState.isCompleted)
+
+					Button("Resume") {
+						viewModel.resumeTask()
+					}
+					.disabled(!taskState.isPaused && !taskState.isCompleted)
+
+					Button("Done") {
+						viewModel.completeTask()
+					}
+					.disabled(taskState.isCompleted)
+				}
+			}
+
+			Button(viewModel.taskState == nil ? "Start task" : "Start new task") {
+				viewModel.startTask(taskRequestText)
+			}
+			.disabled(taskRequestText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+		} header: {
+			Text("Task State")
+		} footer: {
+			Text("Stored separately from memory. It is injected into every prompt so the assistant can resume without asking for the task again.")
 		}
 	}
 
@@ -268,6 +339,22 @@ private extension MemoryLayersView {
 		profileRulesText = activeProfile.rules
 		profileStackText = activeProfile.techStack
 		profileInterestsText = activeProfile.interests
+	}
+
+	func loadDraftTaskState() {
+		guard let taskState = viewModel.taskState else {
+			selectedTaskStage = .planning
+			taskCurrentStepText = TaskStage.planning.defaultCurrentStep
+			taskExpectedActionText = TaskStage.planning.defaultExpectedAction
+			taskNotesText = ""
+			return
+		}
+
+		taskRequestText = taskState.userRequest
+		selectedTaskStage = taskState.stage
+		taskCurrentStepText = taskState.currentStep
+		taskExpectedActionText = taskState.expectedAction
+		taskNotesText = taskState.notes
 	}
 
 	func saveDraftProfile() {

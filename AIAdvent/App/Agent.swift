@@ -15,6 +15,7 @@ final class Agent: ObservableObject {
 	@Published private(set) var assistantPromptSettings = AssistantPromptSettings()
 	@Published private(set) var profiles: [UserProfile] = []
 	@Published private(set) var activeProfile: UserProfile?
+	@Published private(set) var taskState: TaskState?
 	@Published private(set) var lastPromptPreview: String?
 	@Published private(set) var branches: [ChatBranch] = [.main]
 	@Published private(set) var activeBranchID = ChatBranch.mainID
@@ -27,6 +28,7 @@ final class Agent: ObservableObject {
 	private let historyRepository: ChatHistoryRepository
 	private let memoryRepository: MemoryRepository
 	private let profileRepository: ProfileRepository
+	private let taskStateRepository: TaskStateRepository
 	private let promptBuilder: PromptBuilder
 	private var usageMetrics: [ChatUsageMetrics] = []
 
@@ -34,12 +36,14 @@ final class Agent: ObservableObject {
 		networkClient: NetworkClient,
 		historyRepository: ChatHistoryRepository,
 		memoryRepository: MemoryRepository,
-		profileRepository: ProfileRepository
+		profileRepository: ProfileRepository,
+		taskStateRepository: TaskStateRepository
 	) {
 		self.networkClient = networkClient
 		self.historyRepository = historyRepository
 		self.memoryRepository = memoryRepository
 		self.profileRepository = profileRepository
+		self.taskStateRepository = taskStateRepository
 		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
 
@@ -52,6 +56,7 @@ final class Agent: ObservableObject {
 			usageMetrics = try historyRepository.fetchUsageMetrics()
 			usageSummary = ChatUsageSummary(metrics: usageMetrics)
 			try reloadProfiles()
+			try reloadTaskState()
 			try reloadMemory()
 		} catch {
 			errorText = error.localizedDescription
@@ -70,18 +75,24 @@ final class Agent: ObservableObject {
 			return
 		}
 
-		guard !key.isEmpty else {
-			errorText = "API key is required"
-			return
-		}
-
 		errorText = nil
+		let taskCommand = makeTaskCommand(from: trimmedText)
 		let userMessage = ChatMessage(
 			role: .user,
 			text: trimmedText,
 			branchID: activeBranchID
 		)
 		appendAndSave(userMessage)
+
+		if let taskCommand, handleLocalTaskCommand(taskCommand) {
+			return
+		}
+
+		guard !key.isEmpty else {
+			errorText = "API key is required"
+			return
+		}
+
 		isLoading = true
 		defer {
 			isLoading = false
@@ -89,9 +100,10 @@ final class Agent: ObservableObject {
 
 		do {
 			try updateShortTermSummaryIfNeeded()
-			try saveLongTermMemoryDirectiveIfNeeded(from: trimmedText)
+			let requestText = try prepareTaskCommandForModelIfNeeded(taskCommand) ?? trimmedText
+			try saveLongTermMemoryDirectiveIfNeeded(from: requestText)
 			try reloadMemory()
-			let prompt = makeRequestMessages()
+			let prompt = makeRequestMessages(additionalUserMessage: taskCommand == nil ? nil : requestText)
 			lastPromptPreview = prompt.preview
 			let response = try await networkClient.makeData(
 				from: OpenAIResponseRequest(
@@ -260,6 +272,99 @@ final class Agent: ObservableObject {
 		}
 	}
 
+	func startTask(_ request: String) {
+		let trimmedRequest = request.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !trimmedRequest.isEmpty else {
+			errorText = "Task request is required"
+			return
+		}
+
+		do {
+			taskState = try taskStateRepository.startTask(request: trimmedRequest)
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func saveTaskState(
+		stage: TaskStage,
+		currentStep: String,
+		expectedAction: String,
+		notes: String
+	) {
+		guard var taskState else {
+			errorText = "No task state to save"
+			return
+		}
+
+		taskState.stage = stage
+		taskState.currentStep = normalizedPromptText(
+			currentStep,
+			fallback: stage.defaultCurrentStep
+		)
+		taskState.expectedAction = normalizedPromptText(
+			expectedAction,
+			fallback: stage.defaultExpectedAction
+		)
+		taskState.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		do {
+			try taskStateRepository.saveTaskState(taskState)
+			try reloadTaskState()
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func pauseTask() {
+		guard let taskState else {
+			errorText = "No task state to pause"
+			return
+		}
+
+		do {
+			self.taskState = try taskStateRepository.pauseTask(taskState)
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func resumeTask() {
+		guard let taskState else {
+			errorText = "No task state to resume"
+			return
+		}
+
+		do {
+			self.taskState = try taskStateRepository.resumeTask(taskState)
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
+	func completeTask() {
+		guard let taskState else {
+			errorText = "No task state to complete"
+			return
+		}
+
+		do {
+			self.taskState = try taskStateRepository.completeTask(taskState)
+			lastPromptPreview = makeRequestMessages().preview
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
+		}
+	}
+
 	func saveMemoryEntry(
 		layer: MemoryLayer,
 		kind: MemoryEntryKind,
@@ -389,22 +494,128 @@ final class Agent: ObservableObject {
 		}
 	}
 
-	private func makeRequestMessages() -> PromptBuildResult {
+	private func makeTaskCommand(from text: String) -> TaskCommand? {
+		let normalizedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard normalizedText.lowercased().hasPrefix("/task") else {
+			return nil
+		}
+
+		let commandText = normalizedText.dropFirst("/task".count)
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+		let name = commandText
+			.components(separatedBy: .whitespacesAndNewlines)
+			.first?
+			.lowercased() ?? "state"
+		let argument = commandText.dropFirst(name.count)
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		return TaskCommand(name: name, argument: argument)
+	}
+
+	private func handleLocalTaskCommand(_ command: TaskCommand) -> Bool {
+		switch command.name {
+			case "state":
+				appendAndSave(ChatMessage(
+					role: .assistant,
+					text: renderTaskCommandResponse(prefix: "Current task state."),
+					branchID: activeBranchID
+				))
+				return true
+			case "pause":
+				pauseTask()
+				appendAndSave(ChatMessage(
+					role: .assistant,
+					text: renderTaskCommandResponse(prefix: "Task paused."),
+					branchID: activeBranchID
+				))
+				return true
+			case "done":
+				completeTask()
+				appendAndSave(ChatMessage(
+					role: .assistant,
+					text: renderTaskCommandResponse(prefix: "Task marked as done."),
+					branchID: activeBranchID
+				))
+				return true
+			case "start", "resume":
+				return false
+			default:
+				appendAndSave(ChatMessage(
+					role: .assistant,
+					text: """
+					Unknown task command. Available commands:
+					/task start <request>
+					/task state
+					/task pause
+					/task resume
+					/task done
+					""",
+					branchID: activeBranchID
+				))
+				return true
+		}
+	}
+
+	private func prepareTaskCommandForModelIfNeeded(_ command: TaskCommand?) throws -> String? {
+		guard let command else {
+			return nil
+		}
+
+		switch command.name {
+			case "start":
+				guard !command.argument.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+					throw TaskCommandError.missingTaskRequest
+				}
+				startTask(command.argument)
+				return "Start the saved task now. Work on the current task stage using the task state."
+			case "resume":
+				guard taskState != nil else {
+					throw TaskCommandError.noSavedTask
+				}
+				resumeTask()
+				return "Resume the saved task now. Continue from the current task stage without asking the user to repeat the task."
+			default:
+				return nil
+		}
+	}
+
+	private func renderTaskCommandResponse(prefix: String) -> String {
+		guard let taskState else {
+			return "\(prefix)\nNo task state is saved yet."
+		}
+
+		return """
+		\(prefix)
+		Stage: \(taskState.stage.title)
+		Current step: \(taskState.currentStep)
+		Expected action: \(taskState.expectedAction)
+		Paused: \(taskState.isPaused ? "yes" : "no")
+		Request: \(taskState.userRequest)
+		"""
+	}
+
+	private func makeRequestMessages(additionalUserMessage: String? = nil) -> PromptBuildResult {
 		promptBuilder.build(
 			assistantPromptSettings: assistantPromptSettings,
 			activeProfile: activeProfile,
+			taskState: taskState,
 			settings: memoryLayerSettings,
 			longTermMemory: longTermMemory,
 			workingMemory: workingMemory,
 			shortTermNotes: shortTermMemory,
 			shortTermSummary: shortTermSummary,
-			messages: messages
+			messages: messages,
+			additionalUserMessage: additionalUserMessage
 		)
 	}
 
 	private func reloadProfiles() throws {
 		profiles = try profileRepository.fetchProfiles()
 		activeProfile = try profileRepository.fetchActiveProfile()
+	}
+
+	private func reloadTaskState() throws {
+		taskState = try taskStateRepository.fetchLatestTaskState()
 	}
 
 	private func reloadMemory() throws {
@@ -567,4 +778,23 @@ private struct MemoryDirective {
 	let kind: MemoryEntryKind
 	let key: String
 	let value: String
+}
+
+private struct TaskCommand {
+	let name: String
+	let argument: String
+}
+
+private enum TaskCommandError: LocalizedError {
+	case missingTaskRequest
+	case noSavedTask
+
+	var errorDescription: String? {
+		switch self {
+			case .missingTaskRequest:
+				return "Task request is required. Use /task start <request>."
+			case .noSavedTask:
+				return "No saved task to resume."
+		}
+	}
 }

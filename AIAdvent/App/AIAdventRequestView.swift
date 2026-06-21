@@ -135,6 +135,12 @@ private extension AIAdventRequestView {
 				MetricColumn(title: "Profile", value: activeProfileText)
 			}
 
+			HStack(spacing: 12) {
+				MetricColumn(title: "Task", value: activeTaskText)
+				MetricColumn(title: "Task state", value: taskStatusText)
+				MetricColumn(title: "Expected", value: taskExpectedText)
+			}
+
 			if let warningText = viewModel.usageSummary.contextWarningText {
 				Text(warningText)
 					.font(.caption)
@@ -240,6 +246,31 @@ private extension AIAdventRequestView {
 
 	var activeProfileText: String {
 		viewModel.activeProfile?.name ?? "off"
+	}
+
+	var activeTaskText: String {
+		viewModel.taskState?.stage.title ?? "off"
+	}
+
+	var taskStatusText: String {
+		guard let taskState = viewModel.taskState else {
+			return "-"
+		}
+
+		if taskState.isPaused {
+			return "paused"
+		}
+
+		return taskState.isCompleted ? "done" : "active"
+	}
+
+	var taskExpectedText: String {
+		guard let expectedAction = viewModel.taskState?.expectedAction,
+			  !expectedAction.isEmpty else {
+			return "-"
+		}
+
+		return expectedAction
 	}
 
 	var includedLayersText: String {

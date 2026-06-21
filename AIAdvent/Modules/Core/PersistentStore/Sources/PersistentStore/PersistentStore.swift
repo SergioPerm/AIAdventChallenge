@@ -213,6 +213,24 @@ extension StockPersistentStore: PersistentStore {
 					table.column("updatedAt", .double).notNull()
 				}
 			}
+			migrator.registerMigration("createTaskStates") { db in
+				try db.create(table: "task_states", ifNotExists: true) { table in
+					table.column("id", .text).primaryKey()
+					table.column("userRequest", .text).notNull()
+					table.column("stage", .text).notNull()
+					table.column("currentStep", .text).notNull()
+					table.column("expectedAction", .text).notNull()
+					table.column("notes", .text).notNull()
+					table.column("isPaused", .boolean).notNull()
+					table.column("isCompleted", .boolean).notNull()
+					table.column("createdAt", .double).notNull()
+					table.column("updatedAt", .double).notNull()
+				}
+
+				try db.create(index: "task_states_updatedAt", on: "task_states", columns: [
+					"updatedAt",
+				])
+			}
 			try migrator.migrate(pool)
 		} catch {
 			assertionFailure("DB migrate error: \(error)")

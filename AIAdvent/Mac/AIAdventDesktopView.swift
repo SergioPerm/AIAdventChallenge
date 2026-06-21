@@ -101,6 +101,7 @@ private extension AIAdventDesktopView {
 				DesktopMetricRow(title: "Context", value: contextText)
 				DesktopMetricRow(title: "Memory", value: memoryText)
 				DesktopMetricRow(title: "Profile", value: activeProfileText)
+				DesktopMetricRow(title: "Task", value: activeTaskText)
 
 				if let warningText = viewModel.usageSummary.contextWarningText {
 					Text(warningText)
@@ -117,7 +118,7 @@ private extension AIAdventDesktopView {
 			VStack(alignment: .leading, spacing: 2) {
 				Text("AI Agent")
 					.font(.headline)
-				Text("\(viewModel.selectedModel.title) · \(activeProfileText) · memory \(includedLayersText)")
+				Text("\(viewModel.selectedModel.title) · \(activeProfileText) · task \(activeTaskText) · memory \(includedLayersText)")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}
@@ -287,6 +288,18 @@ private extension AIAdventDesktopView {
 
 	var activeProfileText: String {
 		viewModel.activeProfile?.name ?? "No profile"
+	}
+
+	var activeTaskText: String {
+		guard let taskState = viewModel.taskState else {
+			return "off"
+		}
+
+		if taskState.isPaused {
+			return "\(taskState.stage.title) paused"
+		}
+
+		return taskState.isCompleted ? "Done" : taskState.stage.title
 	}
 
 	var includedLayersText: String {

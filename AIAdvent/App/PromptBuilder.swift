@@ -22,16 +22,19 @@ struct PromptBuilder {
 	func build(
 		assistantPromptSettings: AssistantPromptSettings,
 		activeProfile: UserProfile?,
+		taskState: TaskState?,
 		settings: MemoryLayerSettings,
 		longTermMemory: [MemoryEntry],
 		workingMemory: [MemoryEntry],
 		shortTermNotes: [MemoryEntry],
 		shortTermSummary: String?,
-		messages: [ChatMessage]
+		messages: [ChatMessage],
+		additionalUserMessage: String? = nil
 	) -> PromptBuildResult {
 		let systemText = makeSystemText(
 			assistantPromptSettings: assistantPromptSettings,
 			activeProfile: activeProfile,
+			taskState: taskState,
 			settings: settings,
 			longTermMemory: longTermMemory,
 			workingMemory: workingMemory,
@@ -41,19 +44,26 @@ struct PromptBuilder {
 		let recentMessages = settings.includeShortTermMemory
 			? messages.suffix(lastMessagesCount).map(OpenAIChatMessage.init(message:))
 			: messages.suffix(1).map(OpenAIChatMessage.init(message:))
+		let additionalMessages = additionalUserMessage.map {
+			[OpenAIChatMessage(role: "user", content: $0)]
+		} ?? []
 		let requestMessages = [
 			OpenAIChatMessage(role: "system", content: systemText),
-		] + recentMessages
+		] + recentMessages + additionalMessages
 
 		return PromptBuildResult(
 			messages: requestMessages,
-			preview: makePreview(systemText: systemText, recentMessages: Array(recentMessages))
+			preview: makePreview(
+				systemText: systemText,
+				recentMessages: Array(recentMessages) + additionalMessages
+			)
 		)
 	}
 
 	private func makeSystemText(
 		assistantPromptSettings: AssistantPromptSettings,
 		activeProfile: UserProfile?,
+		taskState: TaskState?,
 		settings: MemoryLayerSettings,
 		longTermMemory: [MemoryEntry],
 		workingMemory: [MemoryEntry],
@@ -63,6 +73,7 @@ struct PromptBuilder {
 		var sections = [
 			assistantPromptSettings.systemInstructions,
 			activeProfile?.promptText ?? "",
+			taskState?.promptText ?? "",
 			Self.memoryUsageRules,
 		]
 
