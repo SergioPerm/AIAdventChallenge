@@ -52,6 +52,7 @@
 		A1AD00012F00000000000052 /* TaskStateRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000051 /* TaskStateRepository.swift */; };
 		A1AD00012F00000000000054 /* Invariant.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000053 /* Invariant.swift */; };
 		A1AD00012F00000000000056 /* InvariantRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000055 /* InvariantRepository.swift */; };
+		A1AD00012F00000000000058 /* MCPToolService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000057 /* MCPToolService.swift */; };
 		B143CF972667A9CF0011AC35 /* NavigationBackButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */; };
 		B182BFEC2662AA62001AA997 /* DefaultRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEB2662AA62001AA997 /* DefaultRouter.swift */; };
 		B182BFEF2662AAD5001AA997 /* Coordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEE2662AAD5001AA997 /* Coordinator.swift */; };
@@ -63,9 +64,6 @@
 		B769A0261F3F3E4300A41080 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B769A0251F3F3E4300A41080 /* AppDelegate.swift */; };
 		C0DE00012F0000000000000D /* AIAdventMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000A /* AIAdventMacApp.swift */; };
 		C0DE00012F0000000000000E /* AIAdventDesktopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000B /* AIAdventDesktopView.swift */; };
-		C0DE00012F00000000000031 /* MCPTestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000034 /* MCPTestView.swift */; };
-		C0DE00012F00000000000032 /* MCPViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000035 /* MCPViewModel.swift */; };
-		C0DE00012F00000000000033 /* MCPTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000036 /* MCPTokenStore.swift */; };
 		C0DE00012F0000000000000F /* PlatformSwiftUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000C /* PlatformSwiftUI.swift */; };
 		C0DE00012F00000000000010 /* PlatformSwiftUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000C /* PlatformSwiftUI.swift */; };
 		C0DE00012F00000000000011 /* AIAdventRequestViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000003 /* AIAdventRequestViewModel.swift */; };
@@ -94,6 +92,7 @@
 		C0DE00012F0000000000001B /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001E /* GRDB */; };
 		C0DE00012F00000000000037 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F00000000000039 /* MCP */; };
 		C0DE00012F0000000000003A /* MCPClientService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000003B /* MCPClientService.swift */; };
+		C0DE00012F0000000000003C /* MCPToolService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000057 /* MCPToolService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -167,6 +166,7 @@
 		A1AD00012F00000000000051 /* TaskStateRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStateRepository.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000053 /* Invariant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Invariant.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000055 /* InvariantRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvariantRepository.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000057 /* MCPToolService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPToolService.swift; sourceTree = "<group>"; };
 		B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBackButton.swift; sourceTree = "<group>"; };
 		B143CF982667AAE20011AC35 /* UIImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIImage.swift; sourceTree = "<group>"; };
 		B163FEFC2681C42400FF3A40 /* Array.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Array.swift; sourceTree = "<group>"; };
@@ -188,9 +188,6 @@
 		C0DE00012F0000000000000A /* AIAdventMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventMacApp.swift; sourceTree = "<group>"; };
 		C0DE00012F0000000000000B /* AIAdventDesktopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventDesktopView.swift; sourceTree = "<group>"; };
 		C0DE00012F0000000000000C /* PlatformSwiftUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformSwiftUI.swift; sourceTree = "<group>"; };
-		C0DE00012F00000000000034 /* MCPTestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPTestView.swift; sourceTree = "<group>"; };
-		C0DE00012F00000000000035 /* MCPViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPViewModel.swift; sourceTree = "<group>"; };
-		C0DE00012F00000000000036 /* MCPTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPTokenStore.swift; sourceTree = "<group>"; };
 		C0DE00012F0000000000003B /* MCPClientService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPClientService.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000020 /* MemoryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryModels.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000021 /* MemoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryRepository.swift; sourceTree = "<group>"; };
@@ -399,6 +396,7 @@
 				A1AD00012F00000000000051 /* TaskStateRepository.swift */,
 				A1AD00012F00000000000053 /* Invariant.swift */,
 				A1AD00012F00000000000055 /* InvariantRepository.swift */,
+				A1AD00012F00000000000057 /* MCPToolService.swift */,
 				C0DE00012F00000000000022 /* PromptBuilder.swift */,
 				C0DE00012F00000000000023 /* MemoryLayersView.swift */,
 				A1AD00012F00000000000007 /* ResponseView.swift */,
@@ -457,9 +455,6 @@
 			children = (
 				C0DE00012F0000000000000A /* AIAdventMacApp.swift */,
 				C0DE00012F0000000000000B /* AIAdventDesktopView.swift */,
-				C0DE00012F00000000000034 /* MCPTestView.swift */,
-				C0DE00012F00000000000035 /* MCPViewModel.swift */,
-				C0DE00012F00000000000036 /* MCPTokenStore.swift */,
 				C0DE00012F0000000000003B /* MCPClientService.swift */,
 			);
 			path = Mac;
@@ -621,6 +616,7 @@
 				A1AD00012F00000000000052 /* TaskStateRepository.swift in Sources */,
 				A1AD00012F00000000000054 /* Invariant.swift in Sources */,
 				A1AD00012F00000000000056 /* InvariantRepository.swift in Sources */,
+				A1AD00012F00000000000058 /* MCPToolService.swift in Sources */,
 				C0DE00012F00000000000026 /* PromptBuilder.swift in Sources */,
 				C0DE00012F00000000000027 /* MemoryLayersView.swift in Sources */,
 				C0DE00012F0000000000000F /* PlatformSwiftUI.swift in Sources */,
@@ -668,9 +664,7 @@
 				C0DE00012F0000000000000D /* AIAdventMacApp.swift in Sources */,
 				C0DE00012F0000000000000E /* AIAdventDesktopView.swift in Sources */,
 				C0DE00012F0000000000003A /* MCPClientService.swift in Sources */,
-				C0DE00012F00000000000031 /* MCPTestView.swift in Sources */,
-				C0DE00012F00000000000032 /* MCPViewModel.swift in Sources */,
-				C0DE00012F00000000000033 /* MCPTokenStore.swift in Sources */,
+				C0DE00012F0000000000003C /* MCPToolService.swift in Sources */,
 				C0DE00012F00000000000010 /* PlatformSwiftUI.swift in Sources */,
 				C0DE00012F00000000000011 /* AIAdventRequestViewModel.swift in Sources */,
 				C0DE00012F00000000000012 /* OpenAIResponseRequest.swift in Sources */,
@@ -874,6 +868,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = AIAdvent;
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Sergio Lechini. All rights reserved.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -899,6 +894,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = AIAdvent;
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Sergio Lechini. All rights reserved.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

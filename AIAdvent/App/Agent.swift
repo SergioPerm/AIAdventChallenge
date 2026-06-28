@@ -22,6 +22,7 @@ final class Agent: ObservableObject {
 	@Published private(set) var branches: [ChatBranch] = [.main]
 	@Published private(set) var activeBranchID = ChatBranch.mainID
 	@Published private(set) var checkpointMessageID: String?
+	@Published private(set) var isMCPEnabled = true
 	@Published private(set) var isLoading = false
 	@Published private(set) var errorText: String?
 
@@ -32,6 +33,7 @@ final class Agent: ObservableObject {
 	private let profileRepository: ProfileRepository
 	private let taskStateRepository: TaskStateRepository
 	private let invariantRepository: InvariantRepository
+	private let mcpToolService: (any MCPToolServicing)?
 	private let promptBuilder: PromptBuilder
 	private var usageMetrics: [ChatUsageMetrics] = []
 
@@ -41,7 +43,8 @@ final class Agent: ObservableObject {
 		memoryRepository: MemoryRepository,
 		profileRepository: ProfileRepository,
 		taskStateRepository: TaskStateRepository,
-		invariantRepository: InvariantRepository
+		invariantRepository: InvariantRepository,
+		mcpToolService: (any MCPToolServicing)? = nil
 	) {
 		self.networkClient = networkClient
 		self.historyRepository = historyRepository
@@ -49,6 +52,7 @@ final class Agent: ObservableObject {
 		self.profileRepository = profileRepository
 		self.taskStateRepository = taskStateRepository
 		self.invariantRepository = invariantRepository
+		self.mcpToolService = mcpToolService
 		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
 
@@ -112,16 +116,14 @@ final class Agent: ObservableObject {
 			try reloadMemory()
 			let prompt = makeRequestMessages(additionalUserMessage: taskCommand == nil ? nil : requestText)
 			lastPromptPreview = prompt.preview
-			let response = try await networkClient.makeData(
-				from: OpenAIResponseRequest(
-					apiKey: key,
-					model: model.rawValue,
-					messages: prompt.messages
-				)
+			let result = try await executeAgentRequest(
+				apiKey: key,
+				model: model,
+				messages: prompt.messages
 			)
 			let assistantMessage = ChatMessage(
 				role: .assistant,
-				text: response.text,
+				text: result.text,
 				branchID: activeBranchID
 			)
 			appendAndSave(assistantMessage)
@@ -129,12 +131,103 @@ final class Agent: ObservableObject {
 
 			let metrics = ChatUsageMetrics(
 				model: model,
-				usage: response.usage
+				usage: result.usage
 			)
 			appendAndSave(metrics)
 		} catch {
 			errorText = makeUserFacingErrorText(from: error)
 		}
+	}
+
+	private func executeAgentRequest(
+		apiKey: String,
+		model: AIAdventModel,
+		messages initialMessages: [OpenAIChatMessage]
+	) async throws -> (text: String, usage: OpenAIResponse.Usage?) {
+		let tools = try await loadMCPTools()
+		var requestMessages = initialMessages
+		var accumulatedUsage: OpenAIResponse.Usage?
+		let maximumToolRounds = 3
+
+		for round in 0...maximumToolRounds {
+			let response = try await networkClient.makeData(
+				from: OpenAIResponseRequest(
+					apiKey: apiKey,
+					model: model.rawValue,
+					messages: requestMessages,
+					tools: tools
+				)
+			)
+			accumulatedUsage = mergedUsage(accumulatedUsage, response.usage)
+
+			guard let toolCalls = response.message?.toolCalls, !toolCalls.isEmpty else {
+				guard let text = response.message?.content,
+					!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+				else {
+					throw AgentToolError.emptyModelResponse
+				}
+
+				return (text: text, usage: accumulatedUsage)
+			}
+
+			guard round < maximumToolRounds else {
+				throw AgentToolError.maximumToolRoundsReached
+			}
+
+			guard let mcpToolService else {
+				throw AgentToolError.mcpServiceUnavailable
+			}
+
+			requestMessages.append(
+				.assistantToolCall(
+					content: response.message?.content,
+					toolCalls: toolCalls
+				)
+			)
+
+			for toolCall in toolCalls {
+				guard toolCall.type == "function",
+					tools.contains(where: { $0.name == toolCall.function.name })
+				else {
+					throw AgentToolError.unknownTool(toolCall.function.name)
+				}
+
+				let result = try await mcpToolService.callTool(
+					name: toolCall.function.name,
+					argumentsJSON: toolCall.function.arguments
+				)
+				requestMessages.append(
+					.toolResult(
+						toolCallID: toolCall.id,
+						content: result
+					)
+				)
+			}
+		}
+
+		throw AgentToolError.maximumToolRoundsReached
+	}
+
+	private func loadMCPTools() async throws -> [AgentTool] {
+		guard isMCPEnabled, let mcpToolService else {
+			return []
+		}
+
+		do {
+			return try await mcpToolService.availableTools()
+		} catch {
+			throw AgentToolError.mcpConnectionFailed(error.localizedDescription)
+		}
+	}
+
+	private func mergedUsage(
+		_ current: OpenAIResponse.Usage?,
+		_ next: OpenAIResponse.Usage?
+	) -> OpenAIResponse.Usage? {
+		guard let current else {
+			return next
+		}
+		return current.adding(next)
 	}
 
 	func clearHistory() {
@@ -180,6 +273,16 @@ final class Agent: ObservableObject {
 	func setMemoryLayer(_ layer: MemoryLayer, isIncluded: Bool) {
 		memoryLayerSettings.setIncluded(isIncluded, for: layer)
 		lastPromptPreview = makeRequestMessages().preview
+	}
+
+	func setMCPEnabled(_ isEnabled: Bool) {
+		isMCPEnabled = isEnabled
+
+		if !isEnabled, let mcpToolService {
+			Task {
+				await mcpToolService.disconnect()
+			}
+		}
 	}
 
 	func saveAssistantPromptSettings(systemInstructions: String) {
@@ -1080,6 +1183,29 @@ private struct MemoryDirective {
 private struct TaskCommand {
 	let name: String
 	let argument: String
+}
+
+private enum AgentToolError: LocalizedError {
+	case emptyModelResponse
+	case maximumToolRoundsReached
+	case mcpServiceUnavailable
+	case mcpConnectionFailed(String)
+	case unknownTool(String)
+
+	var errorDescription: String? {
+		switch self {
+			case .emptyModelResponse:
+				return "The model returned neither text nor a tool call."
+			case .maximumToolRoundsReached:
+				return "The agent exceeded the maximum number of MCP tool calls."
+			case .mcpServiceUnavailable:
+				return "MCP tools are not available in this application target."
+			case let .mcpConnectionFailed(details):
+				return "Cannot connect to the local MCP server at http://127.0.0.1:8000/mcp. Start MCPServer and try again. Details: \(details)"
+			case let .unknownTool(name):
+				return "The model requested an unavailable MCP tool: \(name)."
+		}
+	}
 }
 
 private enum TaskCommandError: LocalizedError {

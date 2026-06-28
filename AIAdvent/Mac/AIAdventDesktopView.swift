@@ -1,44 +1,13 @@
 import SwiftUI
 
-private enum DesktopSection: String, CaseIterable, Identifiable {
-	case chat
-	case mcp
-
-	var id: Self { self }
-
-	var title: String {
-		switch self {
-			case .chat:
-				return "Chat"
-			case .mcp:
-				return "MCP"
-		}
-	}
-
-	var systemImage: String {
-		switch self {
-			case .chat:
-				return "message"
-			case .mcp:
-				return "wrench.and.screwdriver"
-		}
-	}
-}
-
 struct AIAdventDesktopView: View {
 	@StateObject private var viewModel: AIAdventRequestViewModel
-	@StateObject private var mcpViewModel: MCPViewModel
 	@FocusState private var isComposerFocused: Bool
 	@State private var scrollTask: Task<Void, Never>?
 	@State private var isMemoryPresented = false
-	@State private var selectedSection: DesktopSection = .chat
 
-	init(
-		viewModel: AIAdventRequestViewModel,
-		mcpViewModel: MCPViewModel
-	) {
+	init(viewModel: AIAdventRequestViewModel) {
 		_viewModel = StateObject(wrappedValue: viewModel)
-		_mcpViewModel = StateObject(wrappedValue: mcpViewModel)
 	}
 
 	var body: some View {
@@ -46,23 +15,21 @@ struct AIAdventDesktopView: View {
 			sidebar
 				.navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
 		} detail: {
-			selectedContent
+			chatContent
 		}
 		.toolbar {
-			if selectedSection == .chat {
-				ToolbarItemGroup {
-					Button(role: .destructive) {
-						viewModel.clearHistoryButtonTapped()
-					} label: {
-						Label("Clear", systemImage: "trash")
-					}
-					.disabled(viewModel.isLoading || viewModel.messages.isEmpty)
+			ToolbarItemGroup {
+				Button(role: .destructive) {
+					viewModel.clearHistoryButtonTapped()
+				} label: {
+					Label("Clear", systemImage: "trash")
+				}
+				.disabled(viewModel.isLoading || viewModel.messages.isEmpty)
 
-					Button {
-						isMemoryPresented = true
-					} label: {
-						Label("Memory", systemImage: "brain")
-					}
+				Button {
+					isMemoryPresented = true
+				} label: {
+					Label("Memory", systemImage: "brain")
 				}
 			}
 		}
@@ -75,16 +42,8 @@ struct AIAdventDesktopView: View {
 
 private extension AIAdventDesktopView {
 	var sidebar: some View {
-		List(selection: $selectedSection) {
-			Section("Navigation") {
-				ForEach(DesktopSection.allCases) { section in
-					Label(section.title, systemImage: section.systemImage)
-						.tag(section)
-				}
-			}
-
-			if selectedSection == .chat {
-				Section("Request") {
+		List {
+			Section("Request") {
 					Picker("Model", selection: $viewModel.selectedModel) {
 						ForEach(AIAdventModel.allCases) { model in
 							Text(model.title)
@@ -109,9 +68,26 @@ private extension AIAdventDesktopView {
 
 					SecureField("API key", text: $viewModel.apiKey)
 						.platformPasswordInput()
-				}
+			}
 
-				Section("Memory Layers") {
+			Section("MCP") {
+				Toggle(
+					"Use custom MCP server",
+					isOn: Binding(
+						get: { viewModel.isMCPEnabled },
+						set: { viewModel.setMCPEnabled($0) }
+					)
+				)
+				.toggleStyle(.checkbox)
+				.disabled(viewModel.isLoading)
+
+				Text("http://127.0.0.1:8000/mcp")
+					.font(.caption.monospaced())
+					.foregroundStyle(.secondary)
+					.textSelection(.enabled)
+			}
+
+			Section("Memory Layers") {
 					ForEach(MemoryLayer.allCases) { layer in
 						Toggle(
 							layer.title,
@@ -125,9 +101,9 @@ private extension AIAdventDesktopView {
 					Button("Open Memory") {
 						isMemoryPresented = true
 					}
-				}
+			}
 
-				Section("Usage") {
+			Section("Usage") {
 					DesktopMetricRow(title: "Request", value: tokenText(viewModel.usageSummary.lastMetrics?.inputTokens))
 					DesktopMetricRow(title: "Response", value: tokenText(viewModel.usageSummary.lastMetrics?.outputTokens))
 					DesktopMetricRow(title: "Last total", value: tokenText(viewModel.usageSummary.lastMetrics?.totalTokens))
@@ -144,26 +120,19 @@ private extension AIAdventDesktopView {
 							.font(.caption)
 							.foregroundStyle(.orange)
 					}
-				}
 			}
 		}
 		.navigationTitle("AIAdvent")
 	}
 
-	@ViewBuilder
-	var selectedContent: some View {
-		switch selectedSection {
-			case .chat:
-				VStack(spacing: 0) {
-					chatHeader
-					messagesView
-					errorView
-					composer
-				}
-				.background(Color.appBackground)
-			case .mcp:
-				MCPTestView(viewModel: mcpViewModel)
+	var chatContent: some View {
+		VStack(spacing: 0) {
+			chatHeader
+			messagesView
+			errorView
+			composer
 		}
+		.background(Color.appBackground)
 	}
 
 	var chatHeader: some View {

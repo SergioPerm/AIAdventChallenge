@@ -165,7 +165,7 @@ struct PromptBuilder {
 
 		for message in recentMessages {
 			appendPreview("\n\n[\(message.role)]\n", to: &preview, omittedCount: &omittedCount)
-			appendPreview(message.content, to: &preview, omittedCount: &omittedCount)
+			appendPreview(message.content ?? "", to: &preview, omittedCount: &omittedCount)
 		}
 
 		guard omittedCount > 0 else {

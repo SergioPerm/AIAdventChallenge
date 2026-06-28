@@ -24,6 +24,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published private(set) var branches: [ChatBranch] = [.main]
 	@Published private(set) var activeBranchID: String = ChatBranch.mainID
 	@Published private(set) var checkpointMessageID: String?
+	@Published private(set) var isMCPEnabled: Bool = true
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
@@ -69,6 +70,10 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 	func setMemoryLayer(_ layer: MemoryLayer, isIncluded: Bool) {
 		agent.setMemoryLayer(layer, isIncluded: isIncluded)
+	}
+
+	func setMCPEnabled(_ isEnabled: Bool) {
+		agent.setMCPEnabled(isEnabled)
 	}
 
 	func saveAssistantPromptSettings(systemInstructions: String) {
@@ -239,6 +244,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 		agent.$checkpointMessageID
 			.assign(to: &$checkpointMessageID)
+
+		agent.$isMCPEnabled
+			.assign(to: &$isMCPEnabled)
 
 		agent.$isLoading
 			.assign(to: &$isLoading)

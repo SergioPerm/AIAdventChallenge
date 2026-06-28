@@ -1,81 +1,76 @@
 import Foundation
 import MCP
 
-struct MCPConnectionConfiguration: Sendable {
-	let endpoint: URL
-	let accessToken: String
-	let toolsets: String
-	let isReadOnly: Bool
+enum MCPClientServiceError: LocalizedError {
+	case invalidArguments
+	case invalidToolSchema(String)
+	case toolFailed(String)
+
+	var errorDescription: String? {
+		switch self {
+			case .invalidArguments:
+				return "The model returned invalid JSON arguments for the MCP tool."
+			case let .invalidToolSchema(name):
+				return "MCP returned an invalid input schema for tool \(name)."
+			case let .toolFailed(message):
+				return message
+		}
+	}
 }
 
-struct MCPToolInfo: Identifiable, Equatable, Sendable {
-	var id: String { name }
+actor SwiftMCPClientService: MCPToolServicing {
+	static let defaultEndpoint = URL(string: "http://127.0.0.1:8000/mcp")!
 
-	let name: String
-	let title: String?
-	let description: String?
-}
-
-protocol MCPClientServicing: Sendable {
-	func connectAndListTools(
-		configuration: MCPConnectionConfiguration
-	) async throws -> [MCPToolInfo]
-	func disconnect() async
-}
-
-actor SwiftMCPClientService: MCPClientServicing {
+	private let endpoint: URL
 	private var client: Client?
 
-	func connectAndListTools(
-		configuration: MCPConnectionConfiguration
-	) async throws -> [MCPToolInfo] {
-		await disconnect()
+	init(endpoint: URL = SwiftMCPClientService.defaultEndpoint) {
+		self.endpoint = endpoint
+	}
 
-		let client = Client(
-			name: "AIAdvent",
-			version: "1.0.0",
-			title: "AIAdvent MCP Inspector"
-		)
-		let accessToken = configuration.accessToken
-		let toolsets = configuration.toolsets
-		let isReadOnly = configuration.isReadOnly
-		let transport = HTTPClientTransport(
-			endpoint: configuration.endpoint,
-			streaming: true,
-			requestModifier: { request in
-				var request = request
-				request.setValue(
-					"Bearer \(accessToken)",
-					forHTTPHeaderField: "Authorization"
-				)
+	func availableTools() async throws -> [AgentTool] {
+		let client = try await connectedClient()
+		var tools: [Tool] = []
+		var cursor: String?
 
-				if !toolsets.isEmpty {
-					request.setValue(toolsets, forHTTPHeaderField: "X-MCP-Toolsets")
-				}
+		repeat {
+			let page = try await client.listTools(cursor: cursor)
+			tools.append(contentsOf: page.tools)
+			cursor = page.nextCursor
+		} while cursor != nil
 
-				request.setValue(
-					isReadOnly ? "true" : "false",
-					forHTTPHeaderField: "X-MCP-Readonly"
-				)
-				return request
+		return try tools.map { tool in
+			let encodedSchema = try JSONEncoder().encode(tool.inputSchema)
+			guard let schema = try? JSONDecoder().decode(JSONValue.self, from: encodedSchema) else {
+				throw MCPClientServiceError.invalidToolSchema(tool.name)
 			}
-		)
 
-		do {
-			try await client.connect(transport: transport)
-			let tools = try await fetchAllTools(client: client)
-			self.client = client
-			return tools.map {
-				MCPToolInfo(
-					name: $0.name,
-					title: $0.title,
-					description: $0.description
-				)
-			}
-		} catch {
-			await client.disconnect()
-			throw error
+			return AgentTool(
+				name: tool.name,
+				description: tool.description ?? "",
+				inputSchema: schema
+			)
 		}
+	}
+
+	func callTool(name: String, argumentsJSON: String) async throws -> String {
+		guard let data = argumentsJSON.data(using: .utf8),
+			let arguments = try? JSONDecoder().decode([String: Value].self, from: data)
+		else {
+			throw MCPClientServiceError.invalidArguments
+		}
+
+		let client = try await connectedClient()
+		let result = try await client.callTool(name: name, arguments: arguments)
+		let text = try toolResultText(from: result.content)
+
+		if result.isError == true {
+			throw MCPClientServiceError.toolFailed(
+				text.isEmpty ? "MCP tool \(name) failed." : text
+			)
+		}
+
+		return text
 	}
 
 	func disconnect() async {
@@ -87,16 +82,45 @@ actor SwiftMCPClientService: MCPClientServicing {
 		self.client = nil
 	}
 
-	private func fetchAllTools(client: Client) async throws -> [Tool] {
-		var tools: [Tool] = []
-		var cursor: String?
+	private func connectedClient() async throws -> Client {
+		if let client {
+			return client
+		}
 
-		repeat {
-			let page = try await client.listTools(cursor: cursor)
-			tools.append(contentsOf: page.tools)
-			cursor = page.nextCursor
-		} while cursor != nil
+		let client = Client(
+			name: "AIAdvent",
+			version: "1.0.0",
+			title: "AIAdvent Agent"
+		)
+		let transport = HTTPClientTransport(
+			endpoint: endpoint,
+			streaming: false
+		)
 
-		return tools
+		do {
+			try await client.connect(transport: transport)
+			self.client = client
+			return client
+		} catch {
+			await client.disconnect()
+			throw error
+		}
+	}
+
+	private func toolResultText(from content: [Tool.Content]) throws -> String {
+		let textParts = content.compactMap { item -> String? in
+			guard case let .text(text, _, _) = item else {
+				return nil
+			}
+			return text
+		}
+
+		if !textParts.isEmpty {
+			return textParts.joined(separator: "\n")
+		}
+
+		let encoder = JSONEncoder()
+		encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+		return String(data: try encoder.encode(content), encoding: .utf8) ?? ""
 	}
 }
