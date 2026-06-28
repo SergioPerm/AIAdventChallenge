@@ -23,6 +23,7 @@ final class Agent: ObservableObject {
 	@Published private(set) var activeBranchID = ChatBranch.mainID
 	@Published private(set) var checkpointMessageID: String?
 	@Published private(set) var isMCPEnabled = true
+	@Published private(set) var mcpExecutionTrace: [MCPToolExecutionEvent] = []
 	@Published private(set) var isLoading = false
 	@Published private(set) var errorText: String?
 
@@ -104,6 +105,7 @@ final class Agent: ObservableObject {
 			return
 		}
 
+		mcpExecutionTrace = []
 		isLoading = true
 		defer {
 			isLoading = false
@@ -147,7 +149,7 @@ final class Agent: ObservableObject {
 		let tools = try await loadMCPTools()
 		var requestMessages = initialMessages
 		var accumulatedUsage: OpenAIResponse.Usage?
-		let maximumToolRounds = 3
+		let maximumToolRounds = 8
 
 		for round in 0...maximumToolRounds {
 			let response = try await networkClient.makeData(
@@ -192,10 +194,35 @@ final class Agent: ObservableObject {
 					throw AgentToolError.unknownTool(toolCall.function.name)
 				}
 
-				let result = try await mcpToolService.callTool(
-					name: toolCall.function.name,
-					argumentsJSON: toolCall.function.arguments
-				)
+				guard let route = await mcpToolService.route(for: toolCall.function.name) else {
+					throw AgentToolError.unknownTool(toolCall.function.name)
+				}
+
+				let startedAt = Date()
+				let result: String
+				do {
+					result = try await mcpToolService.callTool(
+						name: toolCall.function.name,
+						argumentsJSON: toolCall.function.arguments
+					)
+					appendMCPExecutionEvent(
+						round: round + 1,
+						qualifiedToolName: toolCall.function.name,
+						route: route,
+						status: .succeeded,
+						startedAt: startedAt
+					)
+				} catch {
+					appendMCPExecutionEvent(
+						round: round + 1,
+						qualifiedToolName: toolCall.function.name,
+						route: route,
+						status: .failed,
+						startedAt: startedAt,
+						errorMessage: error.localizedDescription
+					)
+					throw error
+				}
 				requestMessages.append(
 					.toolResult(
 						toolCallID: toolCall.id,
@@ -206,6 +233,36 @@ final class Agent: ObservableObject {
 		}
 
 		throw AgentToolError.maximumToolRoundsReached
+	}
+
+	private func appendMCPExecutionEvent(
+		round: Int,
+		qualifiedToolName: String,
+		route: MCPToolRoute,
+		status: MCPToolExecutionStatus,
+		startedAt: Date,
+		errorMessage: String? = nil
+	) {
+		let durationMilliseconds = max(
+			0,
+			Int(Date().timeIntervalSince(startedAt) * 1_000)
+		)
+		let event = MCPToolExecutionEvent(
+			id: mcpExecutionTrace.count + 1,
+			round: round,
+			qualifiedToolName: qualifiedToolName,
+			serverID: route.serverID,
+			nativeToolName: route.nativeToolName,
+			status: status,
+			durationMilliseconds: durationMilliseconds,
+			errorMessage: errorMessage
+		)
+		mcpExecutionTrace.append(event)
+		print(
+			"[MCP #\(event.id)] round=\(round) server=\(route.serverID) "
+				+ "tool=\(route.nativeToolName) status=\(status.rawValue) "
+				+ "duration_ms=\(durationMilliseconds)"
+		)
 	}
 
 	private func loadMCPTools() async throws -> [AgentTool] {
@@ -1197,11 +1254,11 @@ private enum AgentToolError: LocalizedError {
 			case .emptyModelResponse:
 				return "The model returned neither text nor a tool call."
 			case .maximumToolRoundsReached:
-				return "The agent exceeded the maximum number of MCP tool calls."
+				return "The agent exceeded the maximum number of MCP tool rounds."
 			case .mcpServiceUnavailable:
 				return "MCP tools are not available in this application target."
 			case let .mcpConnectionFailed(details):
-				return "Cannot connect to the local MCP server at http://127.0.0.1:8000/mcp. Start MCPServer and try again. Details: \(details)"
+				return "Cannot load the registered MCP servers. Start all MCP servers and try again. Details: \(details)"
 			case let .unknownTool(name):
 				return "The model requested an unavailable MCP tool: \(name)."
 		}

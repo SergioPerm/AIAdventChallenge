@@ -1,107 +1,196 @@
-# AIAdvent Research Notes MCP Server
+# AIAdvent MCP Orchestration Servers
 
-Local FastMCP server with three independent tools that the AIAdvent agent can compose from a natural-language request:
+Three independent FastMCP servers used by the AIAdventMac agent:
 
 ```text
-search → summarize → save_to_file
+OpenAI model
+    ↓ selects a qualified tool
+MultiMCPToolService
+    ├── Research MCP  :8000
+    ├── Documents MCP :8001
+    └── Workspace MCP :8002
 ```
 
-The order is not hard-coded in the client or server. The model may call one tool, a subset, or the full chain according to user intent.
+The model chooses tools and their order. Swift only discovers tools, qualifies their names, routes calls to the owning server, and returns results to the model. The Python servers do not call each other and do not contain a hard-coded workflow.
 
 ## Requirements
 
 - Python 3.11+
-- `uv` (recommended) or a standard virtual environment
+- `uv`
+- an OpenAI API key for model-driven orchestration in AIAdventMac
 
-Wikipedia search is public and does not require an API key. The OpenAI key is used only by the AIAdvent macOS app to choose and orchestrate MCP tools.
+Wikipedia search is public and does not require an API key. The document tools are deterministic and do not make model calls.
 
-## Configure
+## Install
 
 ```bash
-cd MCPServer
-cp .env.example .env
+cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
+.venv/bin/uv sync --extra dev
 ```
 
-Defaults:
+Default settings:
 
 ```env
 MCP_HOST=127.0.0.1
-MCP_PORT=8000
+RESEARCH_MCP_PORT=8000
+DOCUMENTS_MCP_PORT=8001
+WORKSPACE_MCP_PORT=8002
 WIKIPEDIA_HTTP_TIMEOUT_SECONDS=15
 MCP_OUTPUT_DIR=./output
 ```
 
-Generated notes are stored under `MCPServer/output/`, which is ignored by Git.
+Generated files stay under `MCPServer/output/`, which is ignored by Git.
 
-## Install and run
+## Run all servers
 
-With the existing project environment:
+Open three terminal sessions in `MCPServer/`.
 
-```bash
-cd MCPServer
-.venv/bin/uv sync --extra dev
-.venv/bin/uv run aiadvent-research-pipeline-mcp
-```
-
-With a globally installed `uv`:
+Research MCP:
 
 ```bash
-cd MCPServer
-uv sync --extra dev
-uv run aiadvent-research-pipeline-mcp
+.venv/bin/uv run aiadvent-research-mcp
 ```
 
-Endpoint:
+Documents MCP:
+
+```bash
+.venv/bin/uv run aiadvent-documents-mcp
+```
+
+Workspace MCP:
+
+```bash
+.venv/bin/uv run aiadvent-workspace-mcp
+```
+
+Endpoints:
+
+| Server | Endpoint | Native tools |
+|---|---|---|
+| Research MCP | `http://127.0.0.1:8000/mcp` | `search` |
+| Documents MCP | `http://127.0.0.1:8001/mcp` | `summarize`, `compare`, `render_report` |
+| Workspace MCP | `http://127.0.0.1:8002/mcp` | `save_markdown`, `read_file`, `verify_file` |
+
+## Tool routing
+
+AIAdventMac exposes qualified names to the model:
 
 ```text
-http://127.0.0.1:8000/mcp
+research__search
+documents__summarize
+documents__compare
+documents__render_report
+workspace__save_markdown
+workspace__read_file
+workspace__verify_file
 ```
 
-## MCP tools
+For example, a model call to `documents__compare` is routed to native tool `compare` at `http://127.0.0.1:8001/mcp`.
 
-### `search`
+The router uses a discovered route table rather than parsing the name during execution. This prevents calls to unknown or unregistered tools.
 
-Searches Wikipedia and returns ordered plain-text extracts with source URLs.
+## Full usage example
 
-```json
-{
-  "query": "Swift Concurrency",
-  "limit": 5,
-  "language": "en"
-}
+1. Start all three MCP servers.
+2. Run the `AIAdventMac` scheme.
+3. Enter an OpenAI API key.
+4. Keep `Use MCP orchestration` enabled.
+5. Send:
+
+```text
+Найди в Wikipedia информацию о Structured Concurrency в Swift и Kotlin.
+Сравни подходы, подготовь Markdown-отчёт, сохрани его как
+structured-concurrency-comparison.md и проверь сохранённый файл.
 ```
 
-### `summarize`
+Expected model-driven flow:
 
-Creates an extractive structured note from plain text or from the complete JSON returned by `search`. Source URLs are preserved.
-
-```json
-{
-  "content": "<search JSON>",
-  "max_points": 5,
-  "title": "Swift Concurrency"
-}
+```text
+research__search("Swift Structured Concurrency")
+research__search("Kotlin Structured Concurrency")
+documents__compare(<both complete search results>)
+documents__render_report(<complete comparison result>)
+workspace__save_markdown(<rendered markdown>)
+workspace__verify_file(<actual filename returned by save_markdown>)
+final model response
 ```
 
-### `save_to_file`
+The exact filename returned by `save_markdown` must be used for verification because an existing file causes a numeric suffix such as `-2`.
 
-Writes Markdown only inside the configured output directory. It rejects absolute paths and directory traversal, and does not overwrite an existing note.
+The macOS sidebar shows the last MCP flow with sequence number, server, native tool, round, status, and duration. The same information is logged in this form:
 
-```json
-{
-  "content": "# Swift Concurrency\n\n...",
-  "filename": "swift-concurrency.md"
-}
+```text
+[MCP #1] round=1 server=research tool=search status=succeeded duration_ms=412
 ```
 
-The result contains the absolute saved path, byte count, and SHA-256 digest.
+## Tool-selection checks
 
-## Test
+Research only:
+
+```text
+Найди в Wikipedia информацию об actor model.
+```
+
+Expected:
+
+```text
+research__search → final response
+```
+
+Research and processing without storage:
+
+```text
+Найди информацию о Swift actors и сделай краткую выжимку. Файл не создавай.
+```
+
+Expected:
+
+```text
+research__search → documents__summarize → final response
+```
+
+Storage only:
+
+```text
+Сохрани следующий Markdown как meeting-note.md: # Meeting
+
+Release on Friday.
+```
+
+Expected:
+
+```text
+workspace__save_markdown → final response
+```
+
+## Tests
 
 ```bash
-cd MCPServer
+cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
 .venv/bin/uv run --extra dev pytest
 ```
+
+The tests cover:
+
+- exact independent tool sets;
+- Wikipedia response parsing and errors;
+- summaries, comparisons, and Markdown rendering;
+- the complete cross-server data flow;
+- safe paths and collision-safe filenames;
+- reads, existence checks, byte counts, and SHA-256.
+
+Run the deterministic Swift registry/router smoke test from the project root:
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
+  xcrun swiftc \
+  AIAdvent/App/MCPToolService.swift \
+  MCPServer/tests/MCPToolRouterSmoke.swift \
+  -o /tmp/aiadvent-mcp-router-smoke
+/tmp/aiadvent-mcp-router-smoke
+```
+
+It verifies qualified naming, duplicate native tool names across servers, owner routing, unknown-tool rejection, duplicate server IDs, and disconnecting every client.
 
 For protocol-level inspection:
 
@@ -109,24 +198,12 @@ For protocol-level inspection:
 npx -y @modelcontextprotocol/inspector
 ```
 
-Select `Streamable HTTP`, connect to `http://127.0.0.1:8000/mcp`, and verify that `tools/list` contains exactly:
+Connect with `Streamable HTTP` to each endpoint separately and verify its native tool set.
 
-- `search`
-- `summarize`
-- `save_to_file`
+With all three servers running, execute the reproducible real-HTTP long flow:
 
-Each tool can be called independently. To exercise the full chain manually, pass the complete result of `search` into `summarize.content`, then pass `summarize.markdown` into `save_to_file.content`.
+```bash
+.venv/bin/python scripts/smoke_multi_server.py
+```
 
-## Use from AIAdventMac
-
-1. Keep the MCP server running.
-2. Run the `AIAdventMac` scheme.
-3. Enter an OpenAI API key.
-4. Keep `Use custom MCP server` enabled.
-5. Send:
-
-   ```text
-   Найди в Wikipedia информацию о Swift Concurrency, сделай краткую выжимку и сохрани её в swift-concurrency.md.
-   ```
-
-The expected model-selected flow is `search → summarize → save_to_file → final answer`. For a request that does not ask to save, `save_to_file` should not be called.
+It performs six ordered tool calls across all three endpoints, verifies the saved report by SHA-256, prints the flow, and removes the smoke-test file.

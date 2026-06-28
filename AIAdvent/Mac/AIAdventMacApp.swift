@@ -47,6 +47,28 @@ private final class AIAdventMacContainer: ObservableObject {
 			let profileRepository = ProfileRepository(store: store)
 			let taskStateRepository = TaskStateRepository(store: store)
 			let invariantRepository = InvariantRepository(store: store)
+			let mcpToolService = try MultiMCPToolService(
+				configurations: [
+					MCPServerConfiguration(
+						id: "research",
+						title: "Research MCP",
+						endpoint: URL(string: "http://127.0.0.1:8000/mcp")!
+					),
+					MCPServerConfiguration(
+						id: "documents",
+						title: "Documents MCP",
+						endpoint: URL(string: "http://127.0.0.1:8001/mcp")!
+					),
+					MCPServerConfiguration(
+						id: "workspace",
+						title: "Workspace MCP",
+						endpoint: URL(string: "http://127.0.0.1:8002/mcp")!
+					),
+				],
+				clientFactory: { configuration in
+					SwiftMCPClientService(endpoint: configuration.endpoint)
+				}
+			)
 			let agent = Agent(
 				networkClient: networkClient,
 				historyRepository: historyRepository,
@@ -54,7 +76,7 @@ private final class AIAdventMacContainer: ObservableObject {
 				profileRepository: profileRepository,
 				taskStateRepository: taskStateRepository,
 				invariantRepository: invariantRepository,
-				mcpToolService: SwiftMCPClientService()
+				mcpToolService: mcpToolService
 			)
 			viewModel = AIAdventRequestViewModel(agent: agent)
 		} catch {

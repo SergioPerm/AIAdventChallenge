@@ -72,7 +72,7 @@ private extension AIAdventDesktopView {
 
 			Section("MCP") {
 				Toggle(
-					"Use custom MCP server",
+					"Use MCP orchestration",
 					isOn: Binding(
 						get: { viewModel.isMCPEnabled },
 						set: { viewModel.setMCPEnabled($0) }
@@ -81,14 +81,42 @@ private extension AIAdventDesktopView {
 				.toggleStyle(.checkbox)
 				.disabled(viewModel.isLoading)
 
-				Text("http://127.0.0.1:8000/mcp")
+				Text("research · :8000")
 					.font(.caption.monospaced())
 					.foregroundStyle(.secondary)
-					.textSelection(.enabled)
+				Text("documents · :8001")
+					.font(.caption.monospaced())
+					.foregroundStyle(.secondary)
+				Text("workspace · :8002")
+					.font(.caption.monospaced())
+					.foregroundStyle(.secondary)
 
-				Text("Research tools are selected automatically from your chat request.")
+				Text("The model selects tools; the client routes each call to its owning server.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
+			}
+
+			if !viewModel.mcpExecutionTrace.isEmpty {
+				Section("Last MCP Flow") {
+					ForEach(viewModel.mcpExecutionTrace) { event in
+						HStack(spacing: 6) {
+							Image(
+								systemName: event.status == .succeeded
+									? "checkmark.circle.fill"
+									: "xmark.circle.fill"
+							)
+							.foregroundStyle(event.status == .succeeded ? .green : .red)
+
+							VStack(alignment: .leading, spacing: 1) {
+								Text("\(event.id). \(event.serverID) / \(event.nativeToolName)")
+									.font(.caption.monospaced())
+								Text("round \(event.round) · \(event.durationMilliseconds) ms")
+									.font(.caption2)
+									.foregroundStyle(.secondary)
+							}
+						}
+					}
+				}
 			}
 
 			Section("Memory Layers") {

@@ -45,7 +45,7 @@ class WikipediaSearchClient:
             else:
                 async with httpx.AsyncClient(
                     timeout=self._timeout,
-                    headers={"User-Agent": "AIAdventResearchPipeline/1.0"},
+                    headers={"User-Agent": "AIAdventMCPOrchestration/1.0"},
                 ) as client:
                     response = await client.get(endpoint, params=params)
             response.raise_for_status()

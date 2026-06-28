@@ -9,7 +9,7 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "aiadvent-research-pipeline-mcp"
+name = "aiadvent-mcp-orchestration"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

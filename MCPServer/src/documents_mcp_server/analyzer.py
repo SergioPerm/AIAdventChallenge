@@ -5,7 +5,15 @@ import re
 from collections.abc import Iterable
 from typing import Any
 
-from .models import SummaryResponse, SummarySource
+from pydantic import ValidationError
+
+from .models import (
+    ComparisonItem,
+    ComparisonResponse,
+    ReportResponse,
+    SummaryResponse,
+    SummarySource,
+)
 
 _SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?…])\s+(?=[A-ZА-ЯЁ0-9])")
 _CITATION = re.compile(r"\[(?:\d+|citation needed)\]", re.IGNORECASE)
@@ -24,13 +32,79 @@ def summarize_content(
         key_points = ["The supplied content did not contain enough text to summarize."]
 
     overview = " ".join(key_points[:2])
-    markdown = _render_markdown(title, overview, key_points, sources)
+    markdown = _render_summary_markdown(title, overview, key_points, sources)
     return SummaryResponse(
         title=title,
         overview=overview,
         key_points=key_points,
         sources=sources,
         markdown=markdown,
+    )
+
+
+def compare_contents(
+    contents: list[str],
+    *,
+    max_points_per_item: int,
+    requested_title: str | None = None,
+) -> ComparisonResponse:
+    items: list[ComparisonItem] = []
+    all_sources: list[SummarySource] = []
+
+    for content in contents:
+        if len(content) > 30_000:
+            raise ValueError("each comparison input must contain at most 30000 characters")
+        summary = summarize_content(content, max_points=max_points_per_item)
+        items.append(
+            ComparisonItem(
+                title=summary.title,
+                overview=summary.overview,
+                key_points=summary.key_points,
+                sources=summary.sources,
+            )
+        )
+        all_sources.extend(summary.sources)
+
+    title = (requested_title or "Research Comparison").strip() or "Research Comparison"
+    return ComparisonResponse(
+        title=title,
+        item_count=len(items),
+        items=items,
+        sources=_unique_sources(all_sources),
+    )
+
+
+def render_report(
+    content: str,
+    *,
+    requested_title: str | None = None,
+) -> ReportResponse:
+    stripped = content.strip()
+
+    try:
+        payload: Any = json.loads(stripped)
+        comparison = ComparisonResponse.model_validate(payload)
+    except (json.JSONDecodeError, ValidationError):
+        title = (requested_title or "Document Report").strip() or "Document Report"
+        markdown = f"# {title}\n\n{stripped}\n"
+        return ReportResponse(title=title, markdown=markdown, sources=[])
+
+    title = (requested_title or comparison.title).strip() or comparison.title
+    lines = [f"# {title}", "", f"Compared {comparison.item_count} subjects.", ""]
+    for item in comparison.items:
+        lines.extend([f"## {item.title}", "", item.overview, ""])
+        lines.extend(f"- {point}" for point in item.key_points)
+        lines.append("")
+
+    if comparison.sources:
+        lines.extend(["## Sources", ""])
+        lines.extend(f"- [{source.title}]({source.url})" for source in comparison.sources)
+
+    markdown = "\n".join(lines).rstrip() + "\n"
+    return ReportResponse(
+        title=title,
+        markdown=markdown,
+        sources=comparison.sources,
     )
 
 
@@ -96,7 +170,7 @@ def _unique_sources(sources: Iterable[SummarySource]) -> list[SummarySource]:
     return unique
 
 
-def _render_markdown(
+def _render_summary_markdown(
     title: str,
     overview: str,
     key_points: list[str],

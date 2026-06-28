@@ -18,13 +18,11 @@ enum MCPClientServiceError: LocalizedError {
 	}
 }
 
-actor SwiftMCPClientService: MCPToolServicing {
-	static let defaultEndpoint = URL(string: "http://127.0.0.1:8000/mcp")!
-
+actor SwiftMCPClientService: MCPServerClientServicing {
 	private let endpoint: URL
 	private var client: Client?
 
-	init(endpoint: URL = SwiftMCPClientService.defaultEndpoint) {
+	init(endpoint: URL) {
 		self.endpoint = endpoint
 	}
 

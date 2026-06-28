@@ -25,6 +25,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published private(set) var activeBranchID: String = ChatBranch.mainID
 	@Published private(set) var checkpointMessageID: String?
 	@Published private(set) var isMCPEnabled: Bool = true
+	@Published private(set) var mcpExecutionTrace: [MCPToolExecutionEvent] = []
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
@@ -247,6 +248,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 		agent.$isMCPEnabled
 			.assign(to: &$isMCPEnabled)
+
+		agent.$mcpExecutionTrace
+			.assign(to: &$mcpExecutionTrace)
 
 		agent.$isLoading
 			.assign(to: &$isLoading)

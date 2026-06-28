@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "aiadvent-research-pipeline-mcp"
+name = "aiadvent-mcp-orchestration"
 version = "0.1.0"
-description = "Model-orchestrated research notes pipeline exposed through FastMCP"
+description = "Independent MCP servers for AIAdvent multi-server orchestration"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -15,7 +15,9 @@ dependencies = [
 ]
 
 [project.scripts]
-aiadvent-research-pipeline-mcp = "research_pipeline_mcp_server.server:main"
+aiadvent-research-mcp = "research_mcp_server.server:main"
+aiadvent-documents-mcp = "documents_mcp_server.server:main"
+aiadvent-workspace-mcp = "workspace_mcp_server.server:main"
 
 [project.optional-dependencies]
 dev = [
@@ -24,7 +26,11 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/research_pipeline_mcp_server"]
+packages = [
+    "src/research_mcp_server",
+    "src/documents_mcp_server",
+    "src/workspace_mcp_server",
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

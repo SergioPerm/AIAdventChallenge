@@ -18,23 +18,3 @@ class SearchResponse(StrictModel):
     language: str
     result_count: int = Field(ge=0)
     results: list[SearchResult]
-
-
-class SummarySource(StrictModel):
-    title: str
-    url: str
-
-
-class SummaryResponse(StrictModel):
-    title: str
-    overview: str
-    key_points: list[str]
-    sources: list[SummarySource]
-    markdown: str
-
-
-class SavedFileResponse(StrictModel):
-    filename: str
-    path: str
-    bytes_written: int = Field(ge=0)
-    sha256: str

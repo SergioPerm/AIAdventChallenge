@@ -3,7 +3,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from research_pipeline_mcp_server.search_client import (
+from research_mcp_server.search_client import (
     WikipediaSearchClient,
     WikipediaSearchError,
 )
