@@ -1,29 +1,52 @@
+from __future__ import annotations
+
 import pytest
 
-from tech_radar_mcp_server.server import application, application_lifespan, mcp
+from research_pipeline_mcp_server.models import SearchResponse
+from research_pipeline_mcp_server.server import mcp, search
 
 
 @pytest.mark.asyncio
-async def test_server_registers_only_tech_radar_tools_with_schema() -> None:
+async def test_server_registers_exactly_three_independent_tools() -> None:
     tools = await mcp.list_tools()
     tools_by_name = {tool.name: tool for tool in tools}
 
-    assert "get_repository_summary" not in tools_by_name
-    assert {
-        "configure_tech_radar",
-        "get_tech_digest",
-        "get_tech_radar_status",
-        "run_tech_collection_now",
-    } <= set(tools_by_name)
-
-    configure_schema = tools_by_name["configure_tech_radar"].inputSchema
-    assert configure_schema["required"] == ["topics"]
-    assert configure_schema["properties"]["topics"]["type"] == "array"
-    assert configure_schema["properties"]["collection_interval_minutes"]["anyOf"][0]["minimum"] == 5
-
-    digest_schema = tools_by_name["get_tech_digest"].inputSchema
-    assert digest_schema["properties"]["limit"]["maximum"] == 30
+    assert set(tools_by_name) == {"search", "summarize", "save_to_file"}
+    assert set(tools_by_name["search"].inputSchema["required"]) == {"query"}
+    assert set(tools_by_name["summarize"].inputSchema["required"]) == {"content"}
+    assert set(tools_by_name["save_to_file"].inputSchema["required"]) == {"content"}
 
 
-def test_scheduler_lifecycle_is_bound_to_the_outer_asgi_application() -> None:
-    assert application.router.lifespan_context is application_lifespan
+@pytest.mark.asyncio
+async def test_search_normalizes_arguments(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeSearchClient:
+        async def search(self, query: str, *, limit: int, language: str) -> SearchResponse:
+            captured.update(query=query, limit=limit, language=language)
+            return SearchResponse(query=query, language=language, result_count=0, results=[])
+
+    monkeypatch.setattr(
+        "research_pipeline_mcp_server.server._search_client",
+        FakeSearchClient(),
+    )
+
+    result = await search("  Swift   Concurrency  ", limit=3, language="RU")
+
+    assert result.result_count == 0
+    assert captured == {"query": "Swift Concurrency", "limit": 3, "language": "ru"}
+
+
+@pytest.mark.asyncio
+async def test_search_rejects_invalid_language_before_network(monkeypatch) -> None:
+    class FailingClient:
+        async def search(self, *args, **kwargs):  # pragma: no cover
+            raise AssertionError("network must not be called")
+
+    monkeypatch.setattr(
+        "research_pipeline_mcp_server.server._search_client",
+        FailingClient(),
+    )
+
+    with pytest.raises(ValueError, match="language code"):
+        await search("Swift", language="../en")

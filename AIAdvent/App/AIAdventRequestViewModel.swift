@@ -1,16 +1,9 @@
 import Combine
 import Foundation
-#if os(macOS)
-import UserNotifications
-#endif
 
 @MainActor
 final class AIAdventRequestViewModel: ObservableObject {
-	@Published var apiKey: String = "" {
-		didSet {
-			scheduleAutomaticTechDigestCheckAfterAPIKeyChange()
-		}
-	}
+	@Published var apiKey: String = ""
 	@Published var selectedModel: AIAdventModel = .simple
 	@Published var inputText: String = ""
 	@Published private(set) var messages: [ChatMessage] = []
@@ -32,8 +25,6 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published private(set) var activeBranchID: String = ChatBranch.mainID
 	@Published private(set) var checkpointMessageID: String?
 	@Published private(set) var isMCPEnabled: Bool = true
-	@Published private(set) var isAutomaticTechDigestEnabled: Bool = false
-	@Published private(set) var automaticTechDigestStatus: String = "Off"
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
@@ -44,22 +35,11 @@ final class AIAdventRequestViewModel: ObservableObject {
 	}
 
 	private let agent: Agent
-	private var automaticTechDigestTask: Task<Void, Never>?
-	private var apiKeyChangeTask: Task<Void, Never>?
-	private static let automaticDigestEnabledKey = "techRadar.automaticDigestEnabled"
-	private static let lastDeliveredDigestIDKey = "techRadar.lastDeliveredDigestID"
-	private static let automaticDigestPollNanoseconds: UInt64 = 15 * 60 * 1_000_000_000
 
 	init(agent: Agent) {
 		self.agent = agent
 		bindAgent()
 		agent.loadHistory()
-		isAutomaticTechDigestEnabled = UserDefaults.standard.bool(
-			forKey: Self.automaticDigestEnabledKey
-		)
-		if isAutomaticTechDigestEnabled {
-			startAutomaticTechDigestLoop()
-		}
 	}
 
 	func sendButtonTapped() async {
@@ -94,67 +74,6 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 	func setMCPEnabled(_ isEnabled: Bool) {
 		agent.setMCPEnabled(isEnabled)
-	}
-
-	func setAutomaticTechDigestEnabled(_ isEnabled: Bool) {
-		isAutomaticTechDigestEnabled = isEnabled
-		UserDefaults.standard.set(isEnabled, forKey: Self.automaticDigestEnabledKey)
-		automaticTechDigestTask?.cancel()
-		automaticTechDigestTask = nil
-		apiKeyChangeTask?.cancel()
-		apiKeyChangeTask = nil
-
-		guard isEnabled else {
-			automaticTechDigestStatus = "Off"
-			return
-		}
-
-		automaticTechDigestStatus = apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-			? "Waiting for an OpenAI API key"
-			: "Waiting for the next check"
-		requestNotificationAuthorization()
-		startAutomaticTechDigestLoop()
-	}
-
-	func checkAutomaticTechDigestNow() async {
-		guard isAutomaticTechDigestEnabled else {
-			return
-		}
-		guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-			automaticTechDigestStatus = "Waiting for an OpenAI API key"
-			return
-		}
-		guard isMCPEnabled else {
-			automaticTechDigestStatus = "Waiting for MCP to be enabled"
-			return
-		}
-		guard !isLoading else {
-			automaticTechDigestStatus = "Waiting for the current request"
-			return
-		}
-
-		automaticTechDigestStatus = "Checking Tech Radar…"
-		let lastDigestID = UserDefaults.standard.string(
-			forKey: Self.lastDeliveredDigestIDKey
-		)
-		do {
-			guard let delivery = try await agent.generateScheduledTechDigest(
-				apiKey: apiKey,
-				model: selectedModel,
-				lastDeliveredDigestID: lastDigestID
-			) else {
-				automaticTechDigestStatus = "No new ready digest · \(Self.shortTime.string(from: Date()))"
-				return
-			}
-			UserDefaults.standard.set(
-				delivery.digestID,
-				forKey: Self.lastDeliveredDigestIDKey
-			)
-			automaticTechDigestStatus = "Delivered · \(Self.shortTime.string(from: Date()))"
-			postTechDigestNotification(delivery)
-		} catch {
-			automaticTechDigestStatus = "Check failed: \(error.localizedDescription)"
-		}
 	}
 
 	func saveAssistantPromptSettings(systemInstructions: String) {
@@ -336,78 +255,4 @@ final class AIAdventRequestViewModel: ObservableObject {
 			.assign(to: &$errorText)
 	}
 
-	private func startAutomaticTechDigestLoop() {
-		automaticTechDigestTask = Task { @MainActor [weak self] in
-			while !Task.isCancelled {
-				guard let self else {
-					return
-				}
-				await self.checkAutomaticTechDigestNow()
-				do {
-					try await Task.sleep(nanoseconds: Self.automaticDigestPollNanoseconds)
-				} catch {
-					return
-				}
-			}
-		}
-	}
-
-	private func scheduleAutomaticTechDigestCheckAfterAPIKeyChange() {
-		guard isAutomaticTechDigestEnabled else {
-			return
-		}
-
-		apiKeyChangeTask?.cancel()
-		guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-			automaticTechDigestStatus = "Waiting for an OpenAI API key"
-			return
-		}
-
-		automaticTechDigestStatus = "API key added · checking soon…"
-		apiKeyChangeTask = Task { @MainActor [weak self] in
-			do {
-				try await Task.sleep(nanoseconds: 600_000_000)
-			} catch {
-				return
-			}
-			guard let self, !Task.isCancelled else {
-				return
-			}
-			await self.checkAutomaticTechDigestNow()
-		}
-	}
-
-	private func requestNotificationAuthorization() {
-		#if os(macOS)
-		Task {
-			_ = try? await UNUserNotificationCenter.current().requestAuthorization(
-				options: [.alert, .sound]
-			)
-		}
-		#endif
-	}
-
-	private func postTechDigestNotification(_ delivery: ScheduledTechDigestDelivery) {
-		#if os(macOS)
-		let content = UNMutableNotificationContent()
-		content.title = "AIAdvent Tech Radar"
-		content.body = String(delivery.text.prefix(180))
-		content.sound = .default
-		let request = UNNotificationRequest(
-			identifier: delivery.digestID,
-			content: content,
-			trigger: nil
-		)
-		Task {
-			try? await UNUserNotificationCenter.current().add(request)
-		}
-		#endif
-	}
-
-	private static let shortTime: DateFormatter = {
-		let formatter = DateFormatter()
-		formatter.dateStyle = .none
-		formatter.timeStyle = .short
-		return formatter
-	}()
 }

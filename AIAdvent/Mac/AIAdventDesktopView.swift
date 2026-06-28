@@ -86,32 +86,7 @@ private extension AIAdventDesktopView {
 					.foregroundStyle(.secondary)
 					.textSelection(.enabled)
 
-				Toggle(
-					"Automatic Tech Radar summaries",
-					isOn: Binding(
-						get: { viewModel.isAutomaticTechDigestEnabled },
-						set: { viewModel.setAutomaticTechDigestEnabled($0) }
-					)
-				)
-				.toggleStyle(.checkbox)
-				.disabled(!viewModel.isMCPEnabled)
-
-				Button("Check Tech Radar now") {
-					Task {
-						await viewModel.checkAutomaticTechDigestNow()
-					}
-				}
-				.disabled(
-					!viewModel.isAutomaticTechDigestEnabled
-						|| !viewModel.isMCPEnabled
-						|| viewModel.isLoading
-				)
-
-				Text(viewModel.automaticTechDigestStatus)
-					.font(.caption)
-					.foregroundStyle(.secondary)
-
-				Text("Checks every 15 minutes while the app and local server are running.")
+				Text("Research tools are selected automatically from your chat request.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}

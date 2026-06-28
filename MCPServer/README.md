@@ -1,24 +1,19 @@
-# AIAdvent Tech Radar MCP Server
+# AIAdvent Research Notes MCP Server
 
-Local FastMCP server that monitors Hacker News on a persistent schedule, stores history in SQLite, and exposes aggregated technology digests to the AIAdvent agent.
+Local FastMCP server with three independent tools that the AIAdvent agent can compose from a natural-language request:
 
-The server does not require an external API token. It contains no GitHub tools.
+```text
+search → summarize → save_to_file
+```
 
-## What it does
-
-- collects Hacker News top and new stories every 15 minutes by default;
-- filters titles by configurable technology topics;
-- stores stories, score/comment snapshots, runs, configuration, and digests in SQLite;
-- calculates score/comment growth and story momentum;
-- persists a 24-hour digest every 6 hours by default;
-- restores the schedule and configuration after restart;
-- exposes status and configuration through MCP;
-- optionally lets the macOS app deliver new summaries automatically.
+The order is not hard-coded in the client or server. The model may call one tool, a subset, or the full chain according to user intent.
 
 ## Requirements
 
 - Python 3.11+
-- `uv` (recommended) or a standard Python virtual environment
+- `uv` (recommended) or a standard virtual environment
+
+Wikipedia search is public and does not require an API key. The OpenAI key is used only by the AIAdvent macOS app to choose and orchestrate MCP tools.
 
 ## Configure
 
@@ -27,121 +22,111 @@ cd MCPServer
 cp .env.example .env
 ```
 
-The defaults work without editing `.env`. Runtime data is written to:
+Defaults:
 
-```text
-MCPServer/data/tech_radar.sqlite3
+```env
+MCP_HOST=127.0.0.1
+MCP_PORT=8000
+WIKIPEDIA_HTTP_TIMEOUT_SECONDS=15
+MCP_OUTPUT_DIR=./output
 ```
 
-Both `.env` and `data/` are ignored by Git.
+Generated notes are stored under `MCPServer/output/`, which is ignored by Git.
 
-Environment values initialize a new database. Later changes made through `configure_tech_radar` are stored in SQLite and are not overwritten on restart.
+## Install and run
 
-## Install and run with uv
+With the existing project environment:
 
 ```bash
-brew install uv
 cd MCPServer
-uv sync --extra dev
-uv run aiadvent-tech-radar-mcp
+.venv/bin/uv sync --extra dev
+.venv/bin/uv run aiadvent-research-pipeline-mcp
 ```
 
-The MCP endpoint is:
+With a globally installed `uv`:
+
+```bash
+cd MCPServer
+uv sync --extra dev
+uv run aiadvent-research-pipeline-mcp
+```
+
+Endpoint:
 
 ```text
 http://127.0.0.1:8000/mcp
 ```
 
-Keep one server process running. Multiple Uvicorn workers would create duplicate schedulers and are not supported with the SQLite deployment.
-
-## Install and run without uv
-
-```bash
-cd MCPServer
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[dev]'
-aiadvent-tech-radar-mcp
-```
-
 ## MCP tools
 
-### `configure_tech_radar`
+### `search`
 
-Persists topics and collection/digest timing, then reschedules jobs without restarting the server.
-
-Example arguments:
+Searches Wikipedia and returns ordered plain-text extracts with source URLs.
 
 ```json
 {
-  "topics": ["swift", "swiftui", "mcp", "ai agent"],
-  "collection_interval_minutes": 15,
-  "digest_interval_hours": 6,
-  "digest_window_hours": 24,
-  "enabled": true
+  "query": "Swift Concurrency",
+  "limit": 5,
+  "language": "en"
 }
 ```
 
-### `get_tech_digest`
+### `summarize`
 
-Returns an aggregate from previously collected SQLite snapshots. It does not silently replace the background schedule with an external API call.
+Creates an extractive structured note from plain text or from the complete JSON returned by `search`. Source URLs are preserved.
 
 ```json
 {
-  "window_hours": 24,
-  "limit": 10,
-  "prefer_cached": true
+  "content": "<search JSON>",
+  "max_points": 5,
+  "title": "Swift Concurrency"
 }
 ```
 
-Possible states are `ready`, `warming_up`, `empty`, `stale`, and `unavailable`. Momentum requires at least two snapshots.
+### `save_to_file`
 
-### `get_tech_radar_status`
+Writes Markdown only inside the configured output directory. It rejects absolute paths and directory traversal, and does not overwrite an existing note.
 
-Returns configuration, next run times, the last collection result, record counts, database path, and freshness.
-
-### `run_tech_collection_now`
-
-Runs one immediate refresh for setup and demonstration. Disable this development tool with:
-
-```env
-ENABLE_MANUAL_COLLECTION_TOOL=false
+```json
+{
+  "content": "# Swift Concurrency\n\n...",
+  "filename": "swift-concurrency.md"
+}
 ```
+
+The result contains the absolute saved path, byte count, and SHA-256 digest.
 
 ## Test
 
 ```bash
-uv run --extra dev pytest
+cd MCPServer
+.venv/bin/uv run --extra dev pytest
 ```
 
-For a manual protocol check:
+For protocol-level inspection:
 
 ```bash
 npx -y @modelcontextprotocol/inspector
 ```
 
-Choose `Streamable HTTP`, connect to `http://127.0.0.1:8000/mcp`, then call:
+Select `Streamable HTTP`, connect to `http://127.0.0.1:8000/mcp`, and verify that `tools/list` contains exactly:
 
-1. `get_tech_radar_status`;
-2. `run_tech_collection_now`;
-3. `get_tech_digest`.
+- `search`
+- `summarize`
+- `save_to_file`
 
-The first digest may be `warming_up`; run another manual collection or wait for the next scheduled snapshot to obtain momentum values.
+Each tool can be called independently. To exercise the full chain manually, pass the complete result of `search` into `summarize.content`, then pass `summarize.markdown` into `save_to_file.content`.
 
-## Use from AIAdvent
+## Use from AIAdventMac
 
-1. Keep `uv run aiadvent-tech-radar-mcp` running.
-2. Run the `AIAdventMac` scheme in Xcode.
-3. Enter the OpenAI API key.
+1. Keep the MCP server running.
+2. Run the `AIAdventMac` scheme.
+3. Enter an OpenAI API key.
 4. Keep `Use custom MCP server` enabled.
-5. Ask, for example:
+5. Send:
 
    ```text
-   Покажи главные темы и самые быстрорастущие обсуждения за последние 24 часа.
+   Найди в Wikipedia информацию о Swift Concurrency, сделай краткую выжимку и сохрани её в swift-concurrency.md.
    ```
 
-The macOS sidebar also has `Automatic Tech Radar summaries`. When enabled, the app checks every 15 minutes, avoids duplicate delivery using a content-based `digest_id`, adds a generated summary to chat, and posts a local notification. If relevant stories, scores, and comment counts have not changed, OpenAI is not called again. Automatic delivery requires the app, MCP server, and Mac to remain running.
-
-## 24/7 limitation
-
-The scheduler lives for the lifetime of the Python process. A sleeping or powered-off Mac cannot collect data. For true 24/7 operation, run exactly one server instance on an always-on machine or a host with a persistent volume for `tech_radar.sqlite3`.
+The expected model-selected flow is `search → summarize → save_to_file → final answer`. For a request that does not ask to save, `save_to_file` should not be called.

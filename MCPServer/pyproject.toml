@@ -3,21 +3,19 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "aiadvent-tech-radar-mcp"
+name = "aiadvent-research-pipeline-mcp"
 version = "0.1.0"
-description = "Scheduled Hacker News tech radar exposed through FastMCP"
+description = "Model-orchestrated research notes pipeline exposed through FastMCP"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "apscheduler>=3.11,<4",
     "httpx>=0.28,<1",
     "mcp[cli]>=1.27,<2",
-    "python-dotenv>=1.0,<2",
     "uvicorn>=0.34,<1",
 ]
 
 [project.scripts]
-aiadvent-tech-radar-mcp = "tech_radar_mcp_server.server:main"
+aiadvent-research-pipeline-mcp = "research_pipeline_mcp_server.server:main"
 
 [project.optional-dependencies]
 dev = [
@@ -26,7 +24,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/tech_radar_mcp_server"]
+packages = ["src/research_pipeline_mcp_server"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -139,86 +139,6 @@ final class Agent: ObservableObject {
 		}
 	}
 
-	func generateScheduledTechDigest(
-		apiKey: String,
-		model: AIAdventModel,
-		lastDeliveredDigestID: String?
-	) async throws -> ScheduledTechDigestDelivery? {
-		let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-		guard !key.isEmpty,
-			!isLoading,
-			isMCPEnabled,
-			let mcpToolService
-		else {
-			return nil
-		}
-
-		isLoading = true
-		defer {
-			isLoading = false
-		}
-
-		let digestJSON = try await mcpToolService.callTool(
-			name: "get_tech_digest",
-			argumentsJSON: #"{"prefer_cached":true,"limit":10}"#
-		)
-		guard let data = digestJSON.data(using: .utf8),
-			let metadata = try? JSONDecoder().decode(ScheduledTechDigestMetadata.self, from: data),
-			metadata.digestID != lastDeliveredDigestID,
-			metadata.status == "ready" || metadata.status == "stale"
-		else {
-			return nil
-		}
-
-		let instruction = """
-			This is an automatically scheduled Tech Radar delivery, not a user-authored message.
-			Create a concise Russian-language summary using only the verified MCP digest JSON below.
-			Lead with what changed, mention the strongest rising discussions and recurring topics,
-			include useful links, and clearly mention stale-data warnings. Do not request another tool.
-
-			[MCP Tech Radar digest]
-			\(digestJSON)
-			"""
-		let prompt = makeRequestMessages(additionalUserMessage: instruction)
-		lastPromptPreview = prompt.preview
-		let response = try await networkClient.makeData(
-			from: OpenAIResponseRequest(
-				apiKey: key,
-				model: model.rawValue,
-				messages: prompt.messages
-			)
-		)
-		guard let text = response.message?.content,
-			!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-		else {
-			throw AgentToolError.emptyModelResponse
-		}
-
-		let deliveredText = """
-			Tech Radar · scheduled summary
-
-			\(text)
-			"""
-		appendAndSave(
-			ChatMessage(
-				role: .assistant,
-				text: deliveredText,
-				branchID: activeBranchID
-			)
-		)
-		appendAndSave(
-			ChatUsageMetrics(
-				model: model,
-				usage: response.usage
-			)
-		)
-
-		return ScheduledTechDigestDelivery(
-			digestID: metadata.digestID,
-			text: text
-		)
-	}
-
 	private func executeAgentRequest(
 		apiKey: String,
 		model: AIAdventModel,
@@ -1252,21 +1172,6 @@ final class Agent: ObservableObject {
 		return error.localizedDescription
 	}
 
-}
-
-struct ScheduledTechDigestDelivery {
-	let digestID: String
-	let text: String
-}
-
-private struct ScheduledTechDigestMetadata: Decodable {
-	let digestID: String
-	let status: String
-
-	private enum CodingKeys: String, CodingKey {
-		case digestID = "digest_id"
-		case status
-	}
 }
 
 private struct MemoryDirective {
