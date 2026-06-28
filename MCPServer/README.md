@@ -1,12 +1,24 @@
-# AIAdvent GitHub MCP Server
+# AIAdvent Tech Radar MCP Server
 
-Local read-only MCP server built with Python and FastMCP. It exposes current GitHub repository metadata to the AIAdvent macOS agent through Streamable HTTP.
+Local FastMCP server that monitors Hacker News on a persistent schedule, stores history in SQLite, and exposes aggregated technology digests to the AIAdvent agent.
+
+The server does not require an external API token. It contains no GitHub tools.
+
+## What it does
+
+- collects Hacker News top and new stories every 15 minutes by default;
+- filters titles by configurable technology topics;
+- stores stories, score/comment snapshots, runs, configuration, and digests in SQLite;
+- calculates score/comment growth and story momentum;
+- persists a 24-hour digest every 6 hours by default;
+- restores the schedule and configuration after restart;
+- exposes status and configuration through MCP;
+- optionally lets the macOS app deliver new summaries automatically.
 
 ## Requirements
 
 - Python 3.11+
 - `uv` (recommended) or a standard Python virtual environment
-- a GitHub personal access token with read-only access to the repositories you want to inspect
 
 ## Configure
 
@@ -15,7 +27,15 @@ cd MCPServer
 cp .env.example .env
 ```
 
-Replace `github_pat_replace_me` in `.env` with the real PAT. The `.env` file is ignored by Git.
+The defaults work without editing `.env`. Runtime data is written to:
+
+```text
+MCPServer/data/tech_radar.sqlite3
+```
+
+Both `.env` and `data/` are ignored by Git.
+
+Environment values initialize a new database. Later changes made through `configure_tech_radar` are stored in SQLite and are not overwritten on restart.
 
 ## Install and run with uv
 
@@ -23,14 +43,16 @@ Replace `github_pat_replace_me` in `.env` with the real PAT. The `.env` file is 
 brew install uv
 cd MCPServer
 uv sync --extra dev
-uv run aiadvent-github-mcp
+uv run aiadvent-tech-radar-mcp
 ```
 
-The application connects to:
+The MCP endpoint is:
 
 ```text
 http://127.0.0.1:8000/mcp
 ```
+
+Keep one server process running. Multiple Uvicorn workers would create duplicate schedulers and are not supported with the SQLite deployment.
 
 ## Install and run without uv
 
@@ -39,7 +61,51 @@ cd MCPServer
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
-aiadvent-github-mcp
+aiadvent-tech-radar-mcp
+```
+
+## MCP tools
+
+### `configure_tech_radar`
+
+Persists topics and collection/digest timing, then reschedules jobs without restarting the server.
+
+Example arguments:
+
+```json
+{
+  "topics": ["swift", "swiftui", "mcp", "ai agent"],
+  "collection_interval_minutes": 15,
+  "digest_interval_hours": 6,
+  "digest_window_hours": 24,
+  "enabled": true
+}
+```
+
+### `get_tech_digest`
+
+Returns an aggregate from previously collected SQLite snapshots. It does not silently replace the background schedule with an external API call.
+
+```json
+{
+  "window_hours": 24,
+  "limit": 10,
+  "prefer_cached": true
+}
+```
+
+Possible states are `ready`, `warming_up`, `empty`, `stale`, and `unavailable`. Momentum requires at least two snapshots.
+
+### `get_tech_radar_status`
+
+Returns configuration, next run times, the last collection result, record counts, database path, and freshness.
+
+### `run_tech_collection_now`
+
+Runs one immediate refresh for setup and demonstration. Disable this development tool with:
+
+```env
+ENABLE_MANUAL_COLLECTION_TOOL=false
 ```
 
 ## Test
@@ -48,31 +114,34 @@ aiadvent-github-mcp
 uv run --extra dev pytest
 ```
 
-or, from the activated virtual environment:
-
-```bash
-pytest
-```
-
-For a manual protocol check, start the server and then run:
+For a manual protocol check:
 
 ```bash
 npx -y @modelcontextprotocol/inspector
 ```
 
-Choose `Streamable HTTP` and connect to `http://127.0.0.1:8000/mcp`.
+Choose `Streamable HTTP`, connect to `http://127.0.0.1:8000/mcp`, then call:
+
+1. `get_tech_radar_status`;
+2. `run_tech_collection_now`;
+3. `get_tech_digest`.
+
+The first digest may be `warming_up`; run another manual collection or wait for the next scheduled snapshot to obtain momentum values.
 
 ## Use from AIAdvent
 
-1. Keep `uv run aiadvent-github-mcp` running in Terminal.
+1. Keep `uv run aiadvent-tech-radar-mcp` running.
 2. Run the `AIAdventMac` scheme in Xcode.
-3. Enter the OpenAI API key in the app.
-4. Ask, for example: `Расскажи об актуальном состоянии репозитория swiftlang/swift.`
+3. Enter the OpenAI API key.
+4. Keep `Use custom MCP server` enabled.
+5. Ask, for example:
 
-The app has no separate MCP test screen. On every agent request it connects to this server, discovers the available tools, lets the model choose a tool, executes the MCP call, and sends the result back to the model to produce the final chat answer.
+   ```text
+   Покажи главные темы и самые быстрорастущие обсуждения за последние 24 часа.
+   ```
 
-The previous app version stored a GitHub PAT in macOS Keychain for GitHub Copilot MCP. This server does not read that Keychain entry. If needed, copy the token through Keychain Access into `MCPServer/.env`; do not commit that file.
+The macOS sidebar also has `Automatic Tech Radar summaries`. When enabled, the app checks every 15 minutes, avoids duplicate delivery using a content-based `digest_id`, adds a generated summary to chat, and posts a local notification. If relevant stories, scores, and comment counts have not changed, OpenAI is not called again. Automatic delivery requires the app, MCP server, and Mac to remain running.
 
-## Tool
+## 24/7 limitation
 
-`get_repository_summary(owner, repository)` returns repository name, description, URL, stars, forks, open issue/PR count, primary language, default branch, license, archive status, and last update time.
+The scheduler lives for the lifetime of the Python process. A sleeping or powered-off Mac cannot collect data. For true 24/7 operation, run exactly one server instance on an always-on machine or a host with a persistent volume for `tech_radar.sqlite3`.

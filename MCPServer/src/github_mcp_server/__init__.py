@@ -1,2 +1,0 @@
-"""AIAdvent GitHub MCP server."""
-

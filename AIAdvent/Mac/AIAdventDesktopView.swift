@@ -85,6 +85,35 @@ private extension AIAdventDesktopView {
 					.font(.caption.monospaced())
 					.foregroundStyle(.secondary)
 					.textSelection(.enabled)
+
+				Toggle(
+					"Automatic Tech Radar summaries",
+					isOn: Binding(
+						get: { viewModel.isAutomaticTechDigestEnabled },
+						set: { viewModel.setAutomaticTechDigestEnabled($0) }
+					)
+				)
+				.toggleStyle(.checkbox)
+				.disabled(!viewModel.isMCPEnabled)
+
+				Button("Check Tech Radar now") {
+					Task {
+						await viewModel.checkAutomaticTechDigestNow()
+					}
+				}
+				.disabled(
+					!viewModel.isAutomaticTechDigestEnabled
+						|| !viewModel.isMCPEnabled
+						|| viewModel.isLoading
+				)
+
+				Text(viewModel.automaticTechDigestStatus)
+					.font(.caption)
+					.foregroundStyle(.secondary)
+
+				Text("Checks every 15 minutes while the app and local server are running.")
+					.font(.caption)
+					.foregroundStyle(.secondary)
 			}
 
 			Section("Memory Layers") {
