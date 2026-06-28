@@ -63,6 +63,9 @@
 		B769A0261F3F3E4300A41080 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B769A0251F3F3E4300A41080 /* AppDelegate.swift */; };
 		C0DE00012F0000000000000D /* AIAdventMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000A /* AIAdventMacApp.swift */; };
 		C0DE00012F0000000000000E /* AIAdventDesktopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000B /* AIAdventDesktopView.swift */; };
+		C0DE00012F00000000000031 /* MCPTestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000034 /* MCPTestView.swift */; };
+		C0DE00012F00000000000032 /* MCPViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000035 /* MCPViewModel.swift */; };
+		C0DE00012F00000000000033 /* MCPTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000036 /* MCPTokenStore.swift */; };
 		C0DE00012F0000000000000F /* PlatformSwiftUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000C /* PlatformSwiftUI.swift */; };
 		C0DE00012F00000000000010 /* PlatformSwiftUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000C /* PlatformSwiftUI.swift */; };
 		C0DE00012F00000000000011 /* AIAdventRequestViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000003 /* AIAdventRequestViewModel.swift */; };
@@ -89,6 +92,8 @@
 		C0DE00012F00000000000019 /* NetworkClient in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001C /* NetworkClient */; };
 		C0DE00012F0000000000001A /* PersistentStore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001D /* PersistentStore */; };
 		C0DE00012F0000000000001B /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001E /* GRDB */; };
+		C0DE00012F00000000000037 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F00000000000039 /* MCP */; };
+		C0DE00012F0000000000003A /* MCPClientService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000003B /* MCPClientService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -183,6 +188,10 @@
 		C0DE00012F0000000000000A /* AIAdventMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventMacApp.swift; sourceTree = "<group>"; };
 		C0DE00012F0000000000000B /* AIAdventDesktopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventDesktopView.swift; sourceTree = "<group>"; };
 		C0DE00012F0000000000000C /* PlatformSwiftUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformSwiftUI.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000034 /* MCPTestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPTestView.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000035 /* MCPViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPViewModel.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000036 /* MCPTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPTokenStore.swift; sourceTree = "<group>"; };
+		C0DE00012F0000000000003B /* MCPClientService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPClientService.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000020 /* MemoryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryModels.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000021 /* MemoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryRepository.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000022 /* PromptBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptBuilder.swift; sourceTree = "<group>"; };
@@ -203,6 +212,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DE00012F00000000000037 /* MCP in Frameworks */,
 				C0DE00012F00000000000019 /* NetworkClient in Frameworks */,
 				C0DE00012F0000000000001A /* PersistentStore in Frameworks */,
 				C0DE00012F0000000000001B /* GRDB in Frameworks */,
@@ -447,6 +457,10 @@
 			children = (
 				C0DE00012F0000000000000A /* AIAdventMacApp.swift */,
 				C0DE00012F0000000000000B /* AIAdventDesktopView.swift */,
+				C0DE00012F00000000000034 /* MCPTestView.swift */,
+				C0DE00012F00000000000035 /* MCPViewModel.swift */,
+				C0DE00012F00000000000036 /* MCPTokenStore.swift */,
+				C0DE00012F0000000000003B /* MCPClientService.swift */,
 			);
 			path = Mac;
 			sourceTree = "<group>";
@@ -493,6 +507,7 @@
 				C0DE00012F0000000000001C /* NetworkClient */,
 				C0DE00012F0000000000001D /* PersistentStore */,
 				C0DE00012F0000000000001E /* GRDB */,
+				C0DE00012F00000000000039 /* MCP */,
 			);
 			productName = AIAdventMac;
 			productReference = C0DE00012F00000000000001 /* AIAdventMac.app */;
@@ -551,6 +566,7 @@
 			);
 			mainGroup = B769A0191F3F3E4300A41080;
 			packageReferences = (
+				C0DE00012F00000000000038 /* XCRemoteSwiftPackageReference "swift-sdk" */,
 			);
 			productRefGroup = B769A0231F3F3E4300A41080 /* Products */;
 			projectDirPath = "";
@@ -651,6 +667,10 @@
 			files = (
 				C0DE00012F0000000000000D /* AIAdventMacApp.swift in Sources */,
 				C0DE00012F0000000000000E /* AIAdventDesktopView.swift in Sources */,
+				C0DE00012F0000000000003A /* MCPClientService.swift in Sources */,
+				C0DE00012F00000000000031 /* MCPTestView.swift in Sources */,
+				C0DE00012F00000000000032 /* MCPViewModel.swift in Sources */,
+				C0DE00012F00000000000033 /* MCPTokenStore.swift in Sources */,
 				C0DE00012F00000000000010 /* PlatformSwiftUI.swift in Sources */,
 				C0DE00012F00000000000011 /* AIAdventRequestViewModel.swift in Sources */,
 				C0DE00012F00000000000012 /* OpenAIResponseRequest.swift in Sources */,
@@ -925,6 +945,17 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		C0DE00012F00000000000038 /* XCRemoteSwiftPackageReference "swift-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/modelcontextprotocol/swift-sdk.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.12.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		8B6EA3BE2DAD68F2008BBDE5 /* Dependencies */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -941,6 +972,11 @@
 		C0DE00012F0000000000001E /* GRDB */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GRDB;
+		};
+		C0DE00012F00000000000039 /* MCP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00012F00000000000038 /* XCRemoteSwiftPackageReference "swift-sdk" */;
+			productName = MCP;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

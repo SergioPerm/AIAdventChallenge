@@ -1,13 +1,44 @@
 import SwiftUI
 
+private enum DesktopSection: String, CaseIterable, Identifiable {
+	case chat
+	case mcp
+
+	var id: Self { self }
+
+	var title: String {
+		switch self {
+			case .chat:
+				return "Chat"
+			case .mcp:
+				return "MCP"
+		}
+	}
+
+	var systemImage: String {
+		switch self {
+			case .chat:
+				return "message"
+			case .mcp:
+				return "wrench.and.screwdriver"
+		}
+	}
+}
+
 struct AIAdventDesktopView: View {
 	@StateObject private var viewModel: AIAdventRequestViewModel
+	@StateObject private var mcpViewModel: MCPViewModel
 	@FocusState private var isComposerFocused: Bool
 	@State private var scrollTask: Task<Void, Never>?
 	@State private var isMemoryPresented = false
+	@State private var selectedSection: DesktopSection = .chat
 
-	init(viewModel: AIAdventRequestViewModel) {
+	init(
+		viewModel: AIAdventRequestViewModel,
+		mcpViewModel: MCPViewModel
+	) {
 		_viewModel = StateObject(wrappedValue: viewModel)
+		_mcpViewModel = StateObject(wrappedValue: mcpViewModel)
 	}
 
 	var body: some View {
@@ -15,27 +46,23 @@ struct AIAdventDesktopView: View {
 			sidebar
 				.navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
 		} detail: {
-			VStack(spacing: 0) {
-				chatHeader
-				messagesView
-				errorView
-				composer
-			}
-			.background(Color.appBackground)
+			selectedContent
 		}
 		.toolbar {
-			ToolbarItemGroup {
-				Button(role: .destructive) {
-					viewModel.clearHistoryButtonTapped()
-				} label: {
-					Label("Clear", systemImage: "trash")
-				}
-				.disabled(viewModel.isLoading || viewModel.messages.isEmpty)
+			if selectedSection == .chat {
+				ToolbarItemGroup {
+					Button(role: .destructive) {
+						viewModel.clearHistoryButtonTapped()
+					} label: {
+						Label("Clear", systemImage: "trash")
+					}
+					.disabled(viewModel.isLoading || viewModel.messages.isEmpty)
 
-				Button {
-					isMemoryPresented = true
-				} label: {
-					Label("Memory", systemImage: "brain")
+					Button {
+						isMemoryPresented = true
+					} label: {
+						Label("Memory", systemImage: "brain")
+					}
 				}
 			}
 		}
@@ -48,70 +75,95 @@ struct AIAdventDesktopView: View {
 
 private extension AIAdventDesktopView {
 	var sidebar: some View {
-		List {
-			Section("Request") {
-				Picker("Model", selection: $viewModel.selectedModel) {
-					ForEach(AIAdventModel.allCases) { model in
-						Text(model.title)
-							.tag(model)
-					}
+		List(selection: $selectedSection) {
+			Section("Navigation") {
+				ForEach(DesktopSection.allCases) { section in
+					Label(section.title, systemImage: section.systemImage)
+						.tag(section)
 				}
-				.disabled(viewModel.isLoading)
-
-				Picker(
-					"Profile",
-					selection: Binding(
-						get: { viewModel.activeProfile?.id ?? "" },
-						set: { viewModel.selectProfile($0) }
-					)
-				) {
-					ForEach(viewModel.profiles) { profile in
-						Text(profile.name)
-							.tag(profile.id)
-					}
-				}
-				.disabled(viewModel.profiles.isEmpty)
-
-				SecureField("API key", text: $viewModel.apiKey)
-					.platformPasswordInput()
 			}
 
-			Section("Memory Layers") {
-				ForEach(MemoryLayer.allCases) { layer in
-					Toggle(
-						layer.title,
-						isOn: Binding(
-							get: { viewModel.memoryLayerSettings.includes(layer) },
-							set: { viewModel.setMemoryLayer(layer, isIncluded: $0) }
+			if selectedSection == .chat {
+				Section("Request") {
+					Picker("Model", selection: $viewModel.selectedModel) {
+						ForEach(AIAdventModel.allCases) { model in
+							Text(model.title)
+								.tag(model)
+						}
+					}
+					.disabled(viewModel.isLoading)
+
+					Picker(
+						"Profile",
+						selection: Binding(
+							get: { viewModel.activeProfile?.id ?? "" },
+							set: { viewModel.selectProfile($0) }
 						)
-					)
+					) {
+						ForEach(viewModel.profiles) { profile in
+							Text(profile.name)
+								.tag(profile.id)
+						}
+					}
+					.disabled(viewModel.profiles.isEmpty)
+
+					SecureField("API key", text: $viewModel.apiKey)
+						.platformPasswordInput()
 				}
 
-				Button("Open Memory") {
-					isMemoryPresented = true
+				Section("Memory Layers") {
+					ForEach(MemoryLayer.allCases) { layer in
+						Toggle(
+							layer.title,
+							isOn: Binding(
+								get: { viewModel.memoryLayerSettings.includes(layer) },
+								set: { viewModel.setMemoryLayer(layer, isIncluded: $0) }
+							)
+						)
+					}
+
+					Button("Open Memory") {
+						isMemoryPresented = true
+					}
 				}
-			}
 
-			Section("Usage") {
-				DesktopMetricRow(title: "Request", value: tokenText(viewModel.usageSummary.lastMetrics?.inputTokens))
-				DesktopMetricRow(title: "Response", value: tokenText(viewModel.usageSummary.lastMetrics?.outputTokens))
-				DesktopMetricRow(title: "Last total", value: tokenText(viewModel.usageSummary.lastMetrics?.totalTokens))
-				DesktopMetricRow(title: "Dialog total", value: tokenText(viewModel.usageSummary.accumulatedTotalTokens))
-				DesktopMetricRow(title: "Cost", value: costText(viewModel.usageSummary.accumulatedCost))
-				DesktopMetricRow(title: "Context", value: contextText)
-				DesktopMetricRow(title: "Memory", value: memoryText)
-				DesktopMetricRow(title: "Profile", value: activeProfileText)
-				DesktopMetricRow(title: "Task", value: activeTaskText)
-				DesktopMetricRow(title: "Invariants", value: invariantsText)
+				Section("Usage") {
+					DesktopMetricRow(title: "Request", value: tokenText(viewModel.usageSummary.lastMetrics?.inputTokens))
+					DesktopMetricRow(title: "Response", value: tokenText(viewModel.usageSummary.lastMetrics?.outputTokens))
+					DesktopMetricRow(title: "Last total", value: tokenText(viewModel.usageSummary.lastMetrics?.totalTokens))
+					DesktopMetricRow(title: "Dialog total", value: tokenText(viewModel.usageSummary.accumulatedTotalTokens))
+					DesktopMetricRow(title: "Cost", value: costText(viewModel.usageSummary.accumulatedCost))
+					DesktopMetricRow(title: "Context", value: contextText)
+					DesktopMetricRow(title: "Memory", value: memoryText)
+					DesktopMetricRow(title: "Profile", value: activeProfileText)
+					DesktopMetricRow(title: "Task", value: activeTaskText)
+					DesktopMetricRow(title: "Invariants", value: invariantsText)
 
-				if let warningText = viewModel.usageSummary.contextWarningText {
-					Text(warningText)
-						.font(.caption)
-						.foregroundStyle(.orange)
+					if let warningText = viewModel.usageSummary.contextWarningText {
+						Text(warningText)
+							.font(.caption)
+							.foregroundStyle(.orange)
+					}
 				}
 			}
 		}
 		.navigationTitle("AIAdvent")
+	}
+
+	@ViewBuilder
+	var selectedContent: some View {
+		switch selectedSection {
+			case .chat:
+				VStack(spacing: 0) {
+					chatHeader
+					messagesView
+					errorView
+					composer
+				}
+				.background(Color.appBackground)
+			case .mcp:
+				MCPTestView(viewModel: mcpViewModel)
+		}
 	}
 
 	var chatHeader: some View {

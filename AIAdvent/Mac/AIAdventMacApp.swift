@@ -11,7 +11,10 @@ struct AIAdventMacApp: App {
 		WindowGroup {
 			Group {
 				if let viewModel = container.viewModel {
-					AIAdventDesktopView(viewModel: viewModel)
+					AIAdventDesktopView(
+						viewModel: viewModel,
+						mcpViewModel: container.mcpViewModel
+					)
 				} else {
 					MacStartupErrorView(errorText: container.startupErrorText)
 				}
@@ -28,8 +31,14 @@ struct AIAdventMacApp: App {
 private final class AIAdventMacContainer: ObservableObject {
 	@Published private(set) var viewModel: AIAdventRequestViewModel?
 	@Published private(set) var startupErrorText: String?
+	let mcpViewModel: MCPViewModel
 
 	init() {
+		mcpViewModel = MCPViewModel(
+			tokenStore: KeychainMCPTokenStore(),
+			clientService: SwiftMCPClientService()
+		)
+
 		do {
 			let dbPool = try DatabasePool(
 				path: StockPersistentStore.dbPath,
