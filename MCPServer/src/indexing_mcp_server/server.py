@@ -17,6 +17,7 @@ from .models import (
     SearchIndexResponse,
 )
 from .pipeline import IndexingPipeline
+from .retrieval import basic_retrieval, enhanced_retrieval
 from .storage import SQLiteIndexStorage
 
 
@@ -139,15 +140,32 @@ async def search_index(
         str,
         Field(min_length=1, max_length=8_000, description="Question to retrieve context for"),
     ],
+    original_question: Annotated[
+        str | None,
+        Field(
+            default=None,
+            max_length=8_000,
+            description="Original user question before optional query rewrite",
+        ),
+    ] = None,
+    retrieval_mode: Annotated[
+        Literal["basic", "enhanced"],
+        Field(default="basic", description="Basic cosine retrieval or enhanced reranking"),
+    ] = "basic",
     strategy: Annotated[
         Literal["fixed", "structural"],
         Field(default="fixed", description="Chunking strategy to search"),
     ] = "fixed",
+    candidate_k: Annotated[int, Field(default=4, ge=1, le=50)] = 4,
     top_k: Annotated[int, Field(default=4, ge=1, le=12)] = 4,
+    similarity_threshold: Annotated[float, Field(default=0.40, ge=-1.0, le=1.0)] = 0.40,
 ) -> SearchIndexResponse:
     normalized_question = " ".join(question.split())
     if not normalized_question:
         raise ValueError("question cannot contain only whitespace")
+    normalized_original = " ".join((original_question or question).split())
+    if candidate_k < top_k:
+        raise ValueError("candidate_k must be greater than or equal to top_k")
     database_path = IndexingPipeline().output_directory / "aiadvent-index.sqlite3"
     if not database_path.exists():
         raise ValueError("No document index exists. Build the index before using RAG.")
@@ -169,18 +187,44 @@ async def search_index(
         await embedder.close()
 
     with SQLiteIndexStorage(database_path) as storage:
-        hits = storage.search(strategy=strategy, query_vector=query_vector, limit=top_k)
-    if not hits:
+        candidates = storage.similarity_search(
+            strategy=strategy,
+            query_vector=query_vector,
+            limit=candidate_k,
+        )
+    if not candidates:
         raise ValueError(f"The latest index has no chunks for strategy '{strategy}'.")
+
+    if retrieval_mode == "enhanced":
+        hits, filtered_out, post_threshold_count = enhanced_retrieval(
+            candidates,
+            retrieval_query=normalized_question,
+            similarity_threshold=similarity_threshold,
+            top_k=top_k,
+        )
+        response_threshold: float | None = similarity_threshold
+    else:
+        hits, filtered_out = basic_retrieval(candidates, top_k=top_k)
+        post_threshold_count = len(candidates)
+        response_threshold = None
 
     return SearchIndexResponse(
         query=normalized_question,
+        original_query=normalized_original,
+        retrieval_query=normalized_question,
+        retrieval_mode=retrieval_mode,
         strategy=strategy,
+        candidate_k=candidate_k,
         top_k=top_k,
+        similarity_threshold=response_threshold,
         run_id=run_id,
         embedding_model=embedding_model,
         embedding_dimension=embedding_dimension,
+        candidate_count=len(candidates),
+        post_threshold_count=post_threshold_count,
+        filtered_count=len(filtered_out),
         hits=hits,
+        filtered_out=filtered_out,
     )
 
 

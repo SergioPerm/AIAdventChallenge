@@ -55,6 +55,7 @@
 		A1AD00012F00000000000058 /* MCPToolService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000057 /* MCPToolService.swift */; };
 		A1AD00012F0000000000005A /* RAGModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000059 /* RAGModels.swift */; };
 		A1AD00012F0000000000005C /* RAGSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005B /* RAGSettingsStore.swift */; };
+		A1AD00012F0000000000005E /* RAGQueryRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005D /* RAGQueryRewriter.swift */; };
 		B143CF972667A9CF0011AC35 /* NavigationBackButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */; };
 		B182BFEC2662AA62001AA997 /* DefaultRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEB2662AA62001AA997 /* DefaultRouter.swift */; };
 		B182BFEF2662AAD5001AA997 /* Coordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEE2662AAD5001AA997 /* Coordinator.swift */; };
@@ -105,6 +106,10 @@
 		C0DE00012F0000000000004D /* RAGEvaluationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000004C /* RAGEvaluationModels.swift */; };
 		C0DE00012F0000000000004F /* RAGEvaluationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000004E /* RAGEvaluationViewModel.swift */; };
 		C0DE00012F00000000000051 /* RAGEvaluationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000050 /* RAGEvaluationView.swift */; };
+		C0DE00012F00000000000052 /* RAGQueryRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005D /* RAGQueryRewriter.swift */; };
+		C0DE00012F00000000000054 /* RerankingEvaluationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000053 /* RerankingEvaluationModels.swift */; };
+		C0DE00012F00000000000056 /* RerankingEvaluationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000055 /* RerankingEvaluationViewModel.swift */; };
+		C0DE00012F00000000000058 /* RerankingEvaluationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000057 /* RerankingEvaluationView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -181,6 +186,7 @@
 		A1AD00012F00000000000057 /* MCPToolService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPToolService.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000059 /* RAGModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGModels.swift; sourceTree = "<group>"; };
 		A1AD00012F0000000000005B /* RAGSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGSettingsStore.swift; sourceTree = "<group>"; };
+		A1AD00012F0000000000005D /* RAGQueryRewriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGQueryRewriter.swift; sourceTree = "<group>"; };
 		B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBackButton.swift; sourceTree = "<group>"; };
 		B143CF982667AAE20011AC35 /* UIImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIImage.swift; sourceTree = "<group>"; };
 		B163FEFC2681C42400FF3A40 /* Array.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Array.swift; sourceTree = "<group>"; };
@@ -211,6 +217,9 @@
 		C0DE00012F0000000000004C /* RAGEvaluationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGEvaluationModels.swift; sourceTree = "<group>"; };
 		C0DE00012F0000000000004E /* RAGEvaluationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGEvaluationViewModel.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000050 /* RAGEvaluationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGEvaluationView.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000053 /* RerankingEvaluationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RerankingEvaluationModels.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000055 /* RerankingEvaluationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RerankingEvaluationViewModel.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000057 /* RerankingEvaluationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RerankingEvaluationView.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000020 /* MemoryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryModels.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000021 /* MemoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryRepository.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000022 /* PromptBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptBuilder.swift; sourceTree = "<group>"; };
@@ -421,6 +430,7 @@
 				A1AD00012F00000000000057 /* MCPToolService.swift */,
 				A1AD00012F00000000000059 /* RAGModels.swift */,
 				A1AD00012F0000000000005B /* RAGSettingsStore.swift */,
+				A1AD00012F0000000000005D /* RAGQueryRewriter.swift */,
 				C0DE00012F00000000000022 /* PromptBuilder.swift */,
 				C0DE00012F00000000000023 /* MemoryLayersView.swift */,
 				A1AD00012F00000000000007 /* ResponseView.swift */,
@@ -488,6 +498,9 @@
 				C0DE00012F0000000000004C /* RAGEvaluationModels.swift */,
 				C0DE00012F0000000000004E /* RAGEvaluationViewModel.swift */,
 				C0DE00012F00000000000050 /* RAGEvaluationView.swift */,
+				C0DE00012F00000000000053 /* RerankingEvaluationModels.swift */,
+				C0DE00012F00000000000055 /* RerankingEvaluationViewModel.swift */,
+				C0DE00012F00000000000057 /* RerankingEvaluationView.swift */,
 			);
 			path = Mac;
 			sourceTree = "<group>";
@@ -651,6 +664,7 @@
 				A1AD00012F00000000000058 /* MCPToolService.swift in Sources */,
 				A1AD00012F0000000000005A /* RAGModels.swift in Sources */,
 				A1AD00012F0000000000005C /* RAGSettingsStore.swift in Sources */,
+				A1AD00012F0000000000005E /* RAGQueryRewriter.swift in Sources */,
 				C0DE00012F00000000000026 /* PromptBuilder.swift in Sources */,
 				C0DE00012F00000000000027 /* MemoryLayersView.swift in Sources */,
 				C0DE00012F0000000000000F /* PlatformSwiftUI.swift in Sources */,
@@ -709,6 +723,10 @@
 				C0DE00012F0000000000004D /* RAGEvaluationModels.swift in Sources */,
 				C0DE00012F0000000000004F /* RAGEvaluationViewModel.swift in Sources */,
 				C0DE00012F00000000000051 /* RAGEvaluationView.swift in Sources */,
+				C0DE00012F00000000000052 /* RAGQueryRewriter.swift in Sources */,
+				C0DE00012F00000000000054 /* RerankingEvaluationModels.swift in Sources */,
+				C0DE00012F00000000000056 /* RerankingEvaluationViewModel.swift in Sources */,
+				C0DE00012F00000000000058 /* RerankingEvaluationView.swift in Sources */,
 				C0DE00012F00000000000010 /* PlatformSwiftUI.swift in Sources */,
 				C0DE00012F00000000000011 /* AIAdventRequestViewModel.swift in Sources */,
 				C0DE00012F00000000000012 /* OpenAIResponseRequest.swift in Sources */,

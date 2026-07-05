@@ -3,6 +3,7 @@ import Foundation
 enum RAGMode: String, CaseIterable, Codable, Identifiable, Sendable {
 	case withoutRAG = "without_rag"
 	case withRAG = "with_rag"
+	case enhancedRAG = "enhanced_rag"
 
 	var id: String { rawValue }
 
@@ -11,8 +12,18 @@ enum RAGMode: String, CaseIterable, Codable, Identifiable, Sendable {
 			case .withoutRAG:
 				return "Without RAG"
 			case .withRAG:
-				return "With RAG"
+				return "Basic RAG"
+			case .enhancedRAG:
+				return "Enhanced RAG"
 		}
+	}
+
+	var usesRetrieval: Bool {
+		self != .withoutRAG
+	}
+
+	var usesQueryRewrite: Bool {
+		self == .enhancedRAG
 	}
 }
 
@@ -33,8 +44,14 @@ enum RAGChunkStrategy: String, CaseIterable, Codable, Identifiable, Sendable {
 }
 
 struct RAGRetrievalHit: Codable, Identifiable, Equatable, Sendable {
-	let rank: Int
+	let rank: Int?
+	let candidateRank: Int
 	let score: Double
+	let similarityScore: Double
+	let lexicalScore: Double
+	let metadataScore: Double
+	let passedThreshold: Bool
+	let filterReason: String?
 	let chunkID: String
 	let strategy: String
 	let source: String
@@ -47,10 +64,16 @@ struct RAGRetrievalHit: Codable, Identifiable, Equatable, Sendable {
 	let wordCount: Int
 	let text: String
 
-	var id: String { chunkID }
+	var id: String { "\(chunkID)-\(rank.map(String.init) ?? "filtered")" }
 
 	private enum CodingKeys: String, CodingKey {
 		case rank, score, strategy, source, title, section, text
+		case candidateRank = "candidate_rank"
+		case similarityScore = "similarity_score"
+		case lexicalScore = "lexical_score"
+		case metadataScore = "metadata_score"
+		case passedThreshold = "passed_threshold"
+		case filterReason = "filter_reason"
 		case chunkID = "chunk_id"
 		case fileName = "file_name"
 		case chunkIndex = "chunk_index"
@@ -62,29 +85,48 @@ struct RAGRetrievalHit: Codable, Identifiable, Equatable, Sendable {
 
 struct RAGSearchResponse: Codable, Equatable, Sendable {
 	let query: String
+	let originalQuery: String
+	let retrievalQuery: String
+	let retrievalMode: String
 	let strategy: String
+	let candidateK: Int
 	let topK: Int
+	let similarityThreshold: Double?
 	let runID: String
 	let embeddingModel: String
 	let embeddingDimension: Int
+	let candidateCount: Int
+	let postThresholdCount: Int
+	let filteredCount: Int
 	let hits: [RAGRetrievalHit]
+	let filteredOut: [RAGRetrievalHit]
 
 	private enum CodingKeys: String, CodingKey {
 		case query, strategy, hits
+		case originalQuery = "original_query"
+		case retrievalQuery = "retrieval_query"
+		case retrievalMode = "retrieval_mode"
+		case candidateK = "candidate_k"
 		case topK = "top_k"
+		case similarityThreshold = "similarity_threshold"
 		case runID = "run_id"
 		case embeddingModel = "embedding_model"
 		case embeddingDimension = "embedding_dimension"
+		case candidateCount = "candidate_count"
+		case postThresholdCount = "post_threshold_count"
+		case filteredCount = "filtered_count"
+		case filteredOut = "filtered_out"
 	}
 
 	var promptBlock: String {
 		let context = hits.map { hit in
 			"""
-			[S\(hit.rank)]
+			[S\(hit.rank ?? hit.candidateRank)]
 			source: \(hit.source)
 			section: \(hit.section)
 			chunk_id: \(hit.chunkID)
-			score: \(String(format: "%.4f", hit.score))
+			similarity_score: \(String(format: "%.4f", hit.similarityScore))
+			rerank_score: \(String(format: "%.4f", hit.score))
 			content:
 			\(hit.text)
 			"""
@@ -98,16 +140,23 @@ struct RAGSearchResponse: Codable, Equatable, Sendable {
 		If the context does not contain enough information, say so explicitly instead of guessing.
 		At the end, include a short Sources list with the cited source paths and sections.
 
+		[Retrieval query]
+		\(retrievalQuery)
+
 		[Retrieved context]
-		\(context)
+		\(context.isEmpty ? "No chunks passed retrieval filtering." : context)
 		"""
 	}
 }
 
 protocol RAGRetrievalServicing: Sendable {
 	func search(
-		question: String,
+		originalQuestion: String,
+		retrievalQuery: String,
+		mode: RAGMode,
 		strategy: RAGChunkStrategy,
-		topK: Int
+		candidateK: Int,
+		topK: Int,
+		similarityThreshold: Double
 	) async throws -> RAGSearchResponse
 }

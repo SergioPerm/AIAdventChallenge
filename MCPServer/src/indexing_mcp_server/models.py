@@ -166,8 +166,14 @@ class IndexSourceListResponse(BaseModel):
 
 
 class RetrievalHit(BaseModel):
-    rank: int
+    rank: int | None = None
+    candidate_rank: int
     score: float
+    similarity_score: float
+    lexical_score: float = 0.0
+    metadata_score: float = 0.0
+    passed_threshold: bool = True
+    filter_reason: str | None = None
     chunk_id: str
     strategy: str
     source: str
@@ -183,9 +189,35 @@ class RetrievalHit(BaseModel):
 
 class SearchIndexResponse(BaseModel):
     query: str
+    original_query: str
+    retrieval_query: str
+    retrieval_mode: Literal["basic", "enhanced"]
     strategy: str
+    candidate_k: int
     top_k: int
+    similarity_threshold: float | None = None
     run_id: str
     embedding_model: str
     embedding_dimension: int
+    candidate_count: int
+    post_threshold_count: int
+    filtered_count: int
     hits: list[RetrievalHit] = Field(default_factory=list)
+    filtered_out: list[RetrievalHit] = Field(default_factory=list)
+
+
+@dataclass(slots=True, frozen=True)
+class SimilarityHit:
+    candidate_rank: int
+    similarity_score: float
+    chunk_id: str
+    strategy: str
+    source: str
+    file_name: str
+    title: str
+    section: str
+    chunk_index: int
+    start_offset: int
+    end_offset: int
+    word_count: int
+    text: str

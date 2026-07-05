@@ -158,6 +158,27 @@ async def main() -> None:
             raise AssertionError("Indexing MCP returned no RAG retrieval hits")
         if retrieval["top_k"] != 4:
             raise AssertionError("Indexing MCP did not preserve the requested top-k")
+        enhanced_retrieval = await call_tool(
+            ENDPOINTS["indexing"],
+            "search_index",
+            {
+                "question": "MCP server endpoint registration in AIAdventMacContainer",
+                "original_question": "Where are MCP server endpoints registered?",
+                "retrieval_mode": "enhanced",
+                "strategy": "fixed",
+                "candidate_k": 12,
+                "top_k": 4,
+                "similarity_threshold": 0.4,
+            },
+        )
+        if enhanced_retrieval["retrieval_mode"] != "enhanced":
+            raise AssertionError("Indexing MCP did not execute enhanced retrieval")
+        if enhanced_retrieval["candidate_count"] <= len(enhanced_retrieval["hits"]):
+            raise AssertionError("Enhanced retrieval did not retrieve a wider candidate set")
+        if enhanced_retrieval["filtered_count"] != len(enhanced_retrieval["filtered_out"]):
+            raise AssertionError("Enhanced retrieval returned inconsistent filter counts")
+        if any("similarity_score" not in hit or "lexical_score" not in hit for hit in enhanced_retrieval["hits"]):
+            raise AssertionError("Enhanced retrieval omitted score trace fields")
 
         print(
             json.dumps(
@@ -174,6 +195,7 @@ async def main() -> None:
                         "indexing/inspect_chunks",
                         "indexing/list_index_sources",
                         "indexing/search_index",
+                        "indexing/search_index (enhanced)",
                     ],
                     "filename": saved["filename"],
                     "bytes": saved["bytes_written"],

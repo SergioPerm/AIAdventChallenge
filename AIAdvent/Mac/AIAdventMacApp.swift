@@ -37,6 +37,16 @@ struct AIAdventMacApp: App {
 		}
 		.defaultSize(width: 1_180, height: 820)
 		.windowResizability(.contentSize)
+
+		Window("Reranking Evaluation", id: "reranking-evaluation") {
+			if let viewModel = container.viewModel {
+				RerankingEvaluationView(agentViewModel: viewModel)
+			} else {
+				MacStartupErrorView(errorText: container.startupErrorText)
+			}
+		}
+		.defaultSize(width: 1_240, height: 860)
+		.windowResizability(.contentSize)
 	}
 }
 

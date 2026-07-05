@@ -37,6 +37,7 @@ final class Agent: ObservableObject {
 	private let invariantRepository: InvariantRepository
 	private let mcpToolService: (any MCPToolServicing)?
 	private let ragRetrievalService: (any RAGRetrievalServicing)?
+	private let ragQueryRewriter: RAGQueryRewriter
 	private let promptBuilder: PromptBuilder
 	private var usageMetrics: [ChatUsageMetrics] = []
 
@@ -58,6 +59,7 @@ final class Agent: ObservableObject {
 		self.invariantRepository = invariantRepository
 		self.mcpToolService = mcpToolService
 		self.ragRetrievalService = ragRetrievalService
+		self.ragQueryRewriter = RAGQueryRewriter(networkClient: networkClient)
 		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
 
@@ -85,7 +87,9 @@ final class Agent: ObservableObject {
 		model: AIAdventModel,
 		ragMode: RAGMode = .withoutRAG,
 		ragStrategy: RAGChunkStrategy = .fixed,
-		ragTopK: Int = 4
+		ragCandidateK: Int = 12,
+		ragTopK: Int = 4,
+		ragSimilarityThreshold: Double = 0.40
 	) async {
 		let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
 		let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -124,15 +128,33 @@ final class Agent: ObservableObject {
 			let requestText = try prepareTaskCommandForModelIfNeeded(taskCommand) ?? trimmedText
 			try saveLongTermMemoryDirectiveIfNeeded(from: requestText)
 			try reloadMemory()
+			var rewriteUsage: OpenAIResponse.Usage?
+			let retrievalQuery: String
+			if ragMode.usesQueryRewrite {
+				let rewrite = try await ragQueryRewriter.rewrite(
+					question: requestText,
+					conversationContext: makeRewriteConversationContext(),
+					apiKey: key,
+					model: model
+				)
+				retrievalQuery = rewrite.query
+				rewriteUsage = rewrite.usage
+			} else {
+				retrievalQuery = requestText
+			}
 			let retrieval: RAGSearchResponse?
-			if ragMode == .withRAG {
+			if ragMode.usesRetrieval {
 				guard let ragRetrievalService else {
 					throw AgentToolError.ragServiceUnavailable
 				}
 				retrieval = try await ragRetrievalService.search(
-					question: requestText,
+					originalQuestion: requestText,
+					retrievalQuery: retrievalQuery,
+					mode: ragMode,
 					strategy: ragStrategy,
-					topK: ragTopK
+					candidateK: ragCandidateK,
+					topK: ragTopK,
+					similarityThreshold: ragSimilarityThreshold
 				)
 				lastRetrieval = retrieval
 			} else {
@@ -159,7 +181,7 @@ final class Agent: ObservableObject {
 
 			let metrics = ChatUsageMetrics(
 				model: model,
-				usage: result.usage
+				usage: mergedUsage(rewriteUsage, result.usage)
 			)
 			appendAndSave(metrics)
 		} catch {
@@ -312,6 +334,14 @@ final class Agent: ObservableObject {
 			return next
 		}
 		return current.adding(next)
+	}
+
+	private func makeRewriteConversationContext() -> String {
+		messages
+			.dropLast()
+			.suffix(4)
+			.map { "\($0.role.rawValue): \($0.text)" }
+			.joined(separator: "\n")
 	}
 
 	func clearHistory() {

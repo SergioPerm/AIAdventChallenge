@@ -8,15 +8,25 @@ actor RAGRetrievalClient: RAGRetrievalServicing {
 	}
 
 	func search(
-		question: String,
+		originalQuestion: String,
+		retrievalQuery: String,
+		mode: RAGMode,
 		strategy: RAGChunkStrategy,
-		topK: Int
+		candidateK: Int,
+		topK: Int,
+		similarityThreshold: Double
 	) async throws -> RAGSearchResponse {
+		let normalizedTopK = min(max(topK, 1), 12)
+		let normalizedCandidateK = min(max(candidateK, normalizedTopK), 50)
 		let data = try JSONSerialization.data(
 			withJSONObject: [
-				"question": question,
+				"question": retrievalQuery,
+				"original_question": originalQuestion,
+				"retrieval_mode": mode == .enhancedRAG ? "enhanced" : "basic",
 				"strategy": strategy.rawValue,
-				"top_k": min(max(topK, 1), 12),
+				"candidate_k": mode == .enhancedRAG ? normalizedCandidateK : normalizedTopK,
+				"top_k": normalizedTopK,
+				"similarity_threshold": similarityThreshold,
 			],
 			options: [.sortedKeys]
 		)

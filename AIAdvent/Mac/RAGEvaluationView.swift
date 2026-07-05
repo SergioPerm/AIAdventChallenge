@@ -171,7 +171,7 @@ private extension RAGEvaluationView {
 				}
 				Text(
 					"Retrieved: " + result.retrieval.hits.map {
-						"S\($0.rank) \($0.source) (\(String(format: "%.4f", $0.score)))"
+						"S\($0.rank ?? $0.candidateRank) \($0.source) (\(String(format: "%.4f", $0.score)))"
 					}.joined(separator: " · ")
 				)
 				.font(.caption.monospaced())

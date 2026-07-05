@@ -12,8 +12,25 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published var ragStrategy: RAGChunkStrategy {
 		didSet { ragSettingsStore.saveStrategy(ragStrategy) }
 	}
+	@Published var ragCandidateK: Int {
+		didSet {
+			if ragCandidateK < ragTopK {
+				ragCandidateK = ragTopK
+				return
+			}
+			ragSettingsStore.saveCandidateK(ragCandidateK)
+		}
+	}
 	@Published var ragTopK: Int {
-		didSet { ragSettingsStore.saveTopK(ragTopK) }
+		didSet {
+			if ragTopK > ragCandidateK {
+				ragCandidateK = ragTopK
+			}
+			ragSettingsStore.saveTopK(ragTopK)
+		}
+	}
+	@Published var ragSimilarityThreshold: Double {
+		didSet { ragSettingsStore.saveSimilarityThreshold(ragSimilarityThreshold) }
 	}
 	@Published private(set) var messages: [ChatMessage] = []
 	@Published private(set) var usageSummary: ChatUsageSummary = .empty
@@ -54,7 +71,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 		let settings = ragSettingsStore.load()
 		ragMode = settings.mode
 		ragStrategy = settings.strategy
+		ragCandidateK = settings.candidateK
 		ragTopK = settings.topK
+		ragSimilarityThreshold = settings.similarityThreshold
 		bindAgent()
 		agent.loadHistory()
 	}
@@ -68,7 +87,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 			model: selectedModel,
 			ragMode: ragMode,
 			ragStrategy: ragStrategy,
-			ragTopK: ragTopK
+			ragCandidateK: ragCandidateK,
+			ragTopK: ragTopK,
+			ragSimilarityThreshold: ragSimilarityThreshold
 		)
 	}
 

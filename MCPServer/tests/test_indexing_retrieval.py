@@ -58,8 +58,59 @@ async def test_search_index_embeds_query_with_index_model_and_returns_ranked_hit
     assert result.embedding_model == "deterministic-test-32"
     assert result.embedding_dimension == 32
     assert result.strategy == "fixed"
+    assert result.retrieval_mode == "basic"
+    assert result.original_query == "Where are server endpoints and routing configured?"
+    assert result.retrieval_query == result.original_query
+    assert result.candidate_k == 4
     assert result.top_k == 2
+    assert result.similarity_threshold is None
+    assert result.candidate_count >= len(result.hits)
     assert len(result.hits) == 2
     assert [hit.rank for hit in result.hits] == [1, 2]
     assert result.hits[0].score >= result.hits[1].score
     assert result.hits[0].source == "router.md"
+
+    enhanced = await search_index(
+        "MCP routing endpoints",
+        original_question="Where is MCP routing configured?",
+        retrieval_mode="enhanced",
+        strategy="fixed",
+        candidate_k=4,
+        top_k=1,
+        similarity_threshold=-1.0,
+    )
+
+    assert enhanced.retrieval_mode == "enhanced"
+    assert enhanced.original_query == "Where is MCP routing configured?"
+    assert enhanced.retrieval_query == "MCP routing endpoints"
+    assert enhanced.candidate_k == 4
+    assert enhanced.top_k == 1
+    assert enhanced.similarity_threshold == -1.0
+    assert enhanced.post_threshold_count == enhanced.candidate_count
+    assert len(enhanced.hits) == 1
+    assert enhanced.hits[0].rank == 1
+    assert enhanced.hits[0].candidate_rank >= 1
+    assert enhanced.hits[0].passed_threshold is True
+    assert enhanced.filtered_count == len(enhanced.filtered_out)
+
+    filtered = await search_index(
+        "MCP routing endpoints",
+        retrieval_mode="enhanced",
+        strategy="fixed",
+        candidate_k=4,
+        top_k=1,
+        similarity_threshold=1.0,
+    )
+    assert filtered.hits == []
+    assert filtered.post_threshold_count == 0
+    assert filtered.filtered_count == filtered.candidate_count
+    assert all(item.passed_threshold is False for item in filtered.filtered_out)
+
+    with pytest.raises(ValueError, match="candidate_k"):
+        await search_index(
+            "MCP routing endpoints",
+            retrieval_mode="enhanced",
+            strategy="fixed",
+            candidate_k=2,
+            top_k=4,
+        )

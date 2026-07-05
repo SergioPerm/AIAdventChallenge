@@ -83,10 +83,9 @@ private extension AIAdventDesktopView {
 						Text(mode.title).tag(mode)
 					}
 				}
-				.pickerStyle(.segmented)
 				.disabled(viewModel.isLoading)
 
-				if viewModel.ragMode == .withRAG {
+				if viewModel.ragMode.usesRetrieval {
 					Picker("Chunks", selection: $viewModel.ragStrategy) {
 						ForEach(RAGChunkStrategy.allCases) { strategy in
 							Text(strategy.title).tag(strategy)
@@ -94,18 +93,50 @@ private extension AIAdventDesktopView {
 					}
 					.disabled(viewModel.isLoading)
 
-					Stepper(value: $viewModel.ragTopK, in: 1...12) {
-						Text("Top-K: \(viewModel.ragTopK)")
+					Group {
+						if viewModel.ragMode == .enhancedRAG {
+							Stepper(
+							value: $viewModel.ragCandidateK,
+							in: viewModel.ragTopK...50
+							) {
+								Text("Candidates before: \(viewModel.ragCandidateK)")
+							}
+							Stepper(
+							value: $viewModel.ragTopK,
+							in: 1...min(12, viewModel.ragCandidateK)
+							) {
+								Text("Top-K after: \(viewModel.ragTopK)")
+							}
+							Stepper(
+							value: $viewModel.ragSimilarityThreshold,
+							in: 0...0.8,
+							step: 0.01
+							) {
+								Text("Similarity ≥ \(viewModel.ragSimilarityThreshold, specifier: "%.2f")")
+							}
+						} else {
+							Stepper(value: $viewModel.ragTopK, in: 1...12) {
+								Text("Top-K: \(viewModel.ragTopK)")
+							}
+						}
 					}
 					.disabled(viewModel.isLoading)
 
-					Text("The question is embedded locally, matched against the latest completed index, and grounded context is sent to the LLM.")
+					Text(
+						viewModel.ragMode == .enhancedRAG
+							? "OpenAI rewrites the query; Ollama retrieves candidates; threshold and heuristic reranking select the final context."
+							: "The original question is embedded locally and top cosine matches are sent to the LLM."
+					)
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				}
 
 				Button("Open 10-question comparison") {
 					openWindow(id: "rag-evaluation")
+				}
+
+				Button("Open reranking comparison") {
+					openWindow(id: "reranking-evaluation")
 				}
 			}
 
@@ -163,19 +194,31 @@ private extension AIAdventDesktopView {
 
 			if let retrieval = viewModel.lastRetrieval {
 				Section("Last Retrieval") {
-					Text("\(retrieval.strategy) · \(retrieval.embeddingModel) · \(retrieval.hits.count) chunks")
+					Text("\(retrieval.retrievalMode) · \(retrieval.strategy) · \(retrieval.embeddingModel)")
 						.font(.caption.monospaced())
 						.foregroundStyle(.secondary)
+					Text("\(retrieval.candidateCount) candidates → \(retrieval.postThresholdCount) passed → \(retrieval.hits.count) final")
+						.font(.caption.monospacedDigit())
+
+					if retrieval.originalQuery != retrieval.retrievalQuery {
+						Text("Rewrite: \(retrieval.retrievalQuery)")
+							.font(.caption)
+							.foregroundStyle(.blue)
+							.textSelection(.enabled)
+					}
 
 					ForEach(retrieval.hits) { hit in
 						VStack(alignment: .leading, spacing: 3) {
 							HStack {
-								Text("S\(hit.rank)")
+								Text("S\(hit.rank ?? hit.candidateRank)")
 									.font(.caption.bold().monospaced())
 								Spacer()
-								Text(hit.score, format: .number.precision(.fractionLength(4)))
+								Text("final \(hit.score, specifier: "%.4f")")
 									.font(.caption.monospacedDigit())
 							}
+							Text("cos \(hit.similarityScore, specifier: "%.4f") · lex \(hit.lexicalScore, specifier: "%.3f") · meta \(hit.metadataScore, specifier: "%.3f")")
+								.font(.caption2.monospacedDigit())
+								.foregroundStyle(.secondary)
 							Text(hit.source)
 								.font(.caption)
 								.lineLimit(2)
@@ -185,6 +228,20 @@ private extension AIAdventDesktopView {
 								.lineLimit(2)
 						}
 						.help(hit.text)
+					}
+
+					if !retrieval.filteredOut.isEmpty {
+						DisclosureGroup("Filtered out: \(retrieval.filteredOut.count)") {
+							ForEach(retrieval.filteredOut) { hit in
+								VStack(alignment: .leading, spacing: 2) {
+									Text("#\(hit.candidateRank) · \(hit.source)")
+										.font(.caption)
+									Text(hit.filterReason ?? "Filtered")
+										.font(.caption2)
+										.foregroundStyle(.secondary)
+								}
+							}
+						}
 					}
 				}
 			}

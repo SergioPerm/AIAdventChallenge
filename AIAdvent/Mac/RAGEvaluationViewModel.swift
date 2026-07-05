@@ -56,9 +56,13 @@ final class RAGEvaluationViewModel: ObservableObject {
 						model: model
 					)
 					let retrieval = try await self.retrievalService.search(
-						question: question.question,
+						originalQuestion: question.question,
+						retrievalQuery: question.question,
+						mode: .withRAG,
 						strategy: strategy,
-						topK: topK
+						candidateK: topK,
+						topK: topK,
+						similarityThreshold: -1
 					)
 					let withRAG = try await self.answerWithRAG(
 						question: question.question,
@@ -130,7 +134,7 @@ final class RAGEvaluationViewModel: ObservableObject {
 				"",
 				"**Expected sources:** \(result.question.expectedSources.map { "`\($0)`" }.joined(separator: ", "))",
 				"",
-				"**Retrieved:** \(result.retrieval.hits.map { "[S\($0.rank)] `\($0.source)` (\(String(format: "%.4f", $0.score)))" }.joined(separator: ", "))",
+				"**Retrieved:** \(result.retrieval.hits.map { "[S\($0.rank ?? $0.candidateRank)] `\($0.source)` (\(String(format: "%.4f", $0.score)))" }.joined(separator: ", "))",
 				"",
 				"### Without RAG — \(result.withoutRAGScore.score)/2",
 				"",

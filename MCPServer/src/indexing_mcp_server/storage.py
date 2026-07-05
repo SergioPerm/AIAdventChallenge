@@ -7,7 +7,15 @@ import struct
 from pathlib import Path
 from typing import Any, Sequence
 
-from .models import ChunkPreview, Document, EmbeddedChunk, IndexSourceSummary, RetrievalHit
+from .models import (
+    ChunkPreview,
+    Document,
+    EmbeddedChunk,
+    IndexSourceSummary,
+    RetrievalHit,
+    SimilarityHit,
+)
+from .retrieval import basic_retrieval
 
 
 SCHEMA = """
@@ -302,6 +310,21 @@ class SQLiteIndexStorage:
         query_vector: Sequence[float],
         limit: int,
     ) -> list[RetrievalHit]:
+        candidates = self.similarity_search(
+            strategy=strategy,
+            query_vector=query_vector,
+            limit=limit,
+        )
+        hits, _ = basic_retrieval(candidates, top_k=limit)
+        return hits
+
+    def similarity_search(
+        self,
+        *,
+        strategy: str,
+        query_vector: Sequence[float],
+        limit: int,
+    ) -> list[SimilarityHit]:
         config = self.latest_embedding_config()
         if config is None:
             return []
@@ -333,33 +356,10 @@ class SQLiteIndexStorage:
             ranked.append((score, row))
         ranked.sort(key=lambda item: (-item[0], str(item[1]["chunk_id"])))
 
-        selected: list[tuple[float, sqlite3.Row]] = []
-        selected_chunk_ids: set[str] = set()
-        selected_sources: set[str] = set()
-        for item in ranked:
-            source = str(item[1]["source"])
-            if source in selected_sources:
-                continue
-            selected.append(item)
-            selected_sources.add(source)
-            selected_chunk_ids.add(str(item[1]["chunk_id"]))
-            if len(selected) == limit:
-                break
-        if len(selected) < limit:
-            for item in ranked:
-                chunk_id = str(item[1]["chunk_id"])
-                if chunk_id in selected_chunk_ids:
-                    continue
-                selected.append(item)
-                selected_chunk_ids.add(chunk_id)
-                if len(selected) == limit:
-                    break
-        selected.sort(key=lambda item: (-item[0], str(item[1]["chunk_id"])))
-
         return [
-            RetrievalHit(
-                rank=rank,
-                score=round(score, 6),
+            SimilarityHit(
+                candidate_rank=rank,
+                similarity_score=round(score, 6),
                 chunk_id=str(row["chunk_id"]),
                 strategy=str(row["strategy"]),
                 source=str(row["source"]),
@@ -372,7 +372,7 @@ class SQLiteIndexStorage:
                 word_count=int(row["word_count"]),
                 text=str(row["text"]),
             )
-            for rank, (score, row) in enumerate(selected, start=1)
+            for rank, (score, row) in enumerate(ranked[:limit], start=1)
         ]
 
     def previews(

@@ -180,6 +180,44 @@ question → Ollama query embedding → cosine similarity → ranked chunks
 evaluation/rag-control-questions.json
 ```
 
+## Day 23: filtering and heuristic reranking
+
+`search_index` сохраняет Basic RAG compatibility и принимает расширенную конфигурацию:
+
+```json
+{
+  "question": "rewritten semantic search query",
+  "original_question": "original user question",
+  "retrieval_mode": "enhanced",
+  "strategy": "fixed",
+  "candidate_k": 12,
+  "top_k": 4,
+  "similarity_threshold": 0.4
+}
+```
+
+Enhanced flow:
+
+```text
+raw cosine candidates
+→ similarity threshold
+→ 0.85 cosine + 0.10 lexical + 0.05 metadata
+→ source diversity
+→ final top-K
+```
+
+`retrieval.py` содержит детерминированные tokenization, filtering, score calculation и source-diverse selection. Query rewrite выполняется macOS-клиентом через OpenAI до MCP call; Indexing MCP не получает API key и по-прежнему использует Ollama только для embeddings.
+
+Response дополнительно возвращает:
+
+- `original_query`, `retrieval_query`, `retrieval_mode`;
+- `candidate_count`, `post_threshold_count`, `filtered_count`;
+- final `hits` и `filtered_out`;
+- `candidate_rank`, `similarity_score`, `lexical_score`, `metadata_score`, final `score`;
+- `passed_threshold` и `filter_reason`.
+
+Если ни один chunk не прошёл threshold, response остаётся успешным с пустым `hits`. Это позволяет grounded agent честно сообщить об отсутствии подходящего контекста без скрытого fallback.
+
 For example, a model call to `documents__compare` is routed to native tool `compare` at `http://127.0.0.1:8001/mcp`.
 
 The router uses a discovered route table rather than parsing the name during execution. This prevents calls to unknown or unregistered tools.
@@ -329,4 +367,4 @@ With all four servers running and a completed document index, execute the reprod
 .venv/bin/python scripts/smoke_multi_server.py
 ```
 
-It verifies all four tool catalogs, performs the research/report/storage flow, reads the latest index summary and structural chunk previews, verifies the saved report by SHA-256, and removes the smoke-test file.
+It verifies all four tool catalogs, performs the research/report/storage flow, checks both Basic and Enhanced retrieval including reranker trace fields, reads the latest index summary and structural chunk previews, verifies the saved report by SHA-256, and removes the smoke-test file.
