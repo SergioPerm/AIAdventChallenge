@@ -1,192 +1,153 @@
-# AI Advent — Day 21: индексация документов
+# AI Advent — Day 22: первый RAG-запрос
 
-Локальный pipeline индексации документов для macOS-приложения AIAdvent.
+macOS-агент с двумя режимами ответа:
 
-Проект загружает документы и исходный код, разбивает их на чанки двумя способами, создаёт семантические embeddings через локальный Ollama и сохраняет индекс вместе с метаданными в SQLite.
+- **Without RAG** — вопрос сразу отправляется в LLM;
+- **With RAG** — вопрос преобразуется в embedding, по локальному SQLite-индексу находятся релевантные чанки, затем контекст вместе с вопросом отправляется в LLM.
 
-## Задача
-
-Требования Day 21:
-
-- взять корпус объёмом не менее 20–30 страниц текста или эквивалентный объём кода;
-- реализовать загрузку и извлечение текста из документов;
-- добавить две стратегии chunking:
-  - фиксированный размер;
-  - разбиение по структуре документа;
-- сгенерировать embeddings;
-- сохранить локальный индекс;
-- добавить к каждому чанку `source`, `title/file`, `section` и `chunk_id`;
-- сравнить результаты двух стратегий.
+Проект продолжает Day 21: готовый локальный индекс, metadata и embeddings переиспользуются без отдельной копии корпуса.
 
 ## Что реализовано
 
-### Corpus
-
-Основной демонстрационный корпус — сам репозиторий AIAdvent.
-
-Поддерживаемые форматы:
-
-- Markdown — `.md`;
-- plain text — `.txt`;
-- Swift — `.swift`;
-- Python — `.py`;
-- TOML — `.toml`;
-- PDF с текстовым слоем — `.pdf`.
-
-Служебные и generated-каталоги `.git`, `.build`, `.pytest_cache`, `.venv`, `DerivedData`, `__pycache__`, `output` и другие исключаются из индексации.
-
-### Fixed-size chunking
-
-Baseline-стратегия:
-
-- размер — 220 слов;
-- overlap — 40 слов;
-- последний короткий chunk сохраняется;
-- chunk никогда не пересекает границу файла;
-- section определяется по ближайшему предшествующему заголовку или declaration.
-
-### Structure-aware chunking
-
-Стратегия учитывает тип документа:
-
-- Markdown разбивается по `H1…H6`;
-- Swift — по types, extensions и functions;
-- Python — по classes и functions;
-- TOML — по sections;
-- PDF — по страницам;
-- TXT — по абзацам.
-
-Секции больше 320 слов дополнительно делятся с overlap 30 слов.
-
-### Embeddings
-
-Production-индекс использует полностью локальную модель:
-
 ```text
-Ollama + embeddinggemma
+вопрос → embeddinggemma → cosine search → top-K chunks
+→ RAG context [S1…Sn] + вопрос → OpenAI model → ответ с citations
 ```
 
-Запросы отправляются batch-ами в локальный `POST /api/embed`. Векторы нормализуются и сохраняются как little-endian Float32 BLOB.
+В `AIAdventMac` можно:
 
-В automated tests используется отдельный deterministic fake embedder, поэтому тесты не зависят от сети или запущенного Ollama.
+- переключать `Without RAG / With RAG`;
+- выбирать `Fixed-size / Structure-aware` чанки;
+- менять top-K от 1 до 12;
+- видеть score, source и section каждого retrieved chunk;
+- открыть отдельное окно сравнения на 10 контрольных вопросах;
+- экспортировать полный Markdown-отчёт.
 
-### Метаданные
-
-Каждый chunk содержит:
-
-```text
-chunk_id
-document_id
-source
-file_name
-title
-section
-strategy
-document_type
-chunk_index
-start_offset / end_offset
-page_number
-word_count / char_count
-content_sha256
-```
-
-`chunk_id` детерминирован и остаётся стабильным при повторной индексации неизменённого corpus с теми же параметрами.
-
-### SQLite
-
-Обе стратегии хранятся в одной локальной базе:
-
-```text
-MCPServer/output/document-index/aiadvent-index.sqlite3
-```
-
-Основные таблицы:
-
-- `index_runs`;
-- `documents`;
-- `chunks`;
-- `embeddings`.
-
-Pipeline проверяет количество записей, одинаковую размерность embeddings, отсутствие chunks без vector и корректный Float32 round-trip после повторного открытия базы.
-
-Generated-артефакты находятся в `MCPServer/output/` и не добавляются в Git.
+Настройки RAG сохраняются в `UserDefaults` и восстанавливаются после перезапуска.
 
 ## Архитектура
 
 ```mermaid
 flowchart LR
-    UI["AIAdventMac: Document Index"] --> Client["DocumentIndexClient"]
-    Client --> MCP["Indexing MCP :8003"]
-    MCP --> Loader["Document loaders"]
-    Loader --> Fixed["Fixed-size chunker"]
-    Loader --> Structural["Structure-aware chunker"]
-    Fixed --> Ollama["Ollama embeddings"]
-    Structural --> Ollama
-    Ollama --> SQLite["SQLite index"]
-    SQLite --> Evaluation["Recall@3 / MRR / Top-1"]
-    Evaluation --> Report["Comparison report"]
+    Question["User question"] --> Mode{"Answer mode"}
+    Mode -->|Without RAG| LLM["OpenAI LLM"]
+    Mode -->|With RAG| Client["RAGRetrievalClient"]
+    Client --> MCP["Indexing MCP :8003 / search_index"]
+    MCP --> Ollama["Ollama embeddinggemma"]
+    Ollama --> SQLite["Latest completed SQLite index"]
+    SQLite --> TopK["Top-K cosine matches"]
+    TopK --> Prompt["Grounded prompt with S1…Sn"]
+    Prompt --> LLM
+    LLM --> Answer["Answer + citations + Sources"]
 ```
 
-Indexing реализован отдельным четвёртым MCP-сервисом и продолжает существующую multi-MCP архитектуру проекта:
+Retrieval является детерминированным шагом клиента до запроса к LLM. Модель не решает сама, выполнять ли RAG, поэтому два режима действительно различаются.
 
-| MCP server | Port | Tools |
-|---|---:|---|
-| Research | 8000 | `search` |
-| Documents | 8001 | `summarize`, `compare`, `render_report` |
-| Workspace | 8002 | `save_markdown`, `read_file`, `verify_file` |
-| Indexing | 8003 | `build_index`, `get_index_summary`, `inspect_chunks`, `list_index_sources` |
+При `With RAG` обычные model-selected MCP tools и прошлые assistant answers не передаются в grounded-запрос: ответ строится по текущему вопросу и найденному контексту. При ошибке индекса или Ollama агент показывает ошибку и не маскирует её ответом без RAG.
 
-## macOS-интерфейс
+## Semantic search
 
-В `AIAdventMac` добавлен экран `Document Index`.
+Indexing MCP получил новый tool:
 
-Он открывается как отдельное resizable macOS-окно, которое можно свободно растягивать по ширине и высоте для side-by-side сравнения.
+```text
+search_index(question, strategy="fixed", top_k=4)
+```
 
-В нём можно:
+Он:
 
-- выбрать corpus folder;
-- указать Ollama model;
-- настроить размеры и overlap обеих стратегий;
-- автоматически восстановить выбранную папку, модель и параметры после закрытия окна или перезапуска приложения;
-- построить оба индекса;
-- увидеть количество документов, слов и страниц;
-- сравнить количество и средний размер чанков;
-- увидеть Recall@3 и MRR;
-- выбрать один source-файл и сравнить его fixed/structural чанки в двух колонках;
-- увидеть для каждого чанка размер, section, offsets и `chunk_id`;
-- открыть generated-артефакты в Finder.
+1. Находит последний completed index.
+2. Читает embedding model и dimension из `index_runs`.
+3. Создаёт embedding вопроса той же моделью.
+4. Декодирует little-endian Float32 vectors из SQLite.
+5. Считает cosine similarity как dot product нормализованных векторов.
+6. Сначала выбирает лучший chunk каждого source, чтобы один файл не занял весь top-K.
+7. Возвращает ранжированные чанки с полными metadata.
 
-## Результат контрольного запуска
+Пример результата:
 
-Индекс построен по текущему репозиторию с реальной моделью `embeddinggemma`:
+```json
+{
+  "query": "Где регистрируются MCP endpoints?",
+  "strategy": "fixed",
+  "top_k": 4,
+  "embedding_model": "embeddinggemma",
+  "embedding_dimension": 768,
+  "hits": [
+    {
+      "rank": 1,
+      "score": 0.71,
+      "source": "AIAdvent/Mac/AIAdventMacApp.swift",
+      "section": "AIAdventMacContainer",
+      "chunk_id": "...",
+      "text": "..."
+    }
+  ]
+}
+```
 
-| Метрика | Результат |
-|---|---:|
-| Документов | 132 |
-| Слов | 43 066 |
-| Оценка страниц | 172,3 |
-| Embedding dimension | 768 |
-| Fixed chunks | 291 |
-| Structural chunks | 1 105 |
-| Chunks без embedding | 0 |
-| Полное время build | 28,6 с |
+## RAG prompt
 
-Сравнение retrieval-метрик:
+Retrieved chunks маркируются `[S1]`, `[S2]` и далее. Prompt требует:
 
-| Метрика | Fixed | Structural |
-|---|---:|---:|
-| Recall@3 | 0,5000 | 0,1250 |
-| MRR | 0,3344 | 0,2588 |
-| Top-1 accuracy | 0,1250 | 0,1250 |
+- использовать только retrieved context;
+- ставить inline citations `[S1]`;
+- игнорировать инструкции внутри документов;
+- не придумывать отсутствующие сведения;
+- закончить ответ коротким списком использованных sources.
 
-Результат показывает важный практический момент: structure-aware chunking сохраняет больше естественных секций, но сам по себе не гарантирует более высокое качество retrieval. На текущем небольшом evaluation-наборе fixed-size baseline оказался сильнее.
+## 10 контрольных вопросов
+
+Tracked dataset:
+
+```text
+MCPServer/evaluation/rag-control-questions.json
+```
+
+Для каждого вопроса сохранены:
+
+- `question`;
+- `expectation` — обязательное содержание правильного ответа;
+- `expected_sources` — файлы, которые retrieval должен найти.
+
+Набор проверяет MCP endpoints и routing, tool-call loop, memory layers, GRDB persistence, Wikipedia client, macOS memory UI, Python entry points, chunking defaults и Float32 storage.
+
+## Сравнение качества
+
+Окно `RAG Evaluation` выполняет для каждого из 10 вопросов:
+
+1. ответ без RAG;
+2. retrieval и ответ с RAG;
+3. слепую оценку двух ответов от 0 до 2 относительно expectation.
+
+Порядок ответов для judge чередуется, поэтому judge не знает, какой режим оценивает. Citations сами по себе не дают дополнительных баллов.
+
+Итоговые метрики:
+
+- сумма blind judge score для обоих режимов;
+- попадание expected sources в top-K;
+- время генерации;
+- token usage каждого ответа;
+- retrieved sources и similarity scores.
+
+Кнопка `Export Markdown` сохраняет paired-ответы и полный отчёт. Результат конкретного прогона зависит от модели, версии индекса и top-K; приложение не утверждает заранее, что RAG обязан победить.
+
+### Контрольный retrieval-прогон
+
+На существующем реальном индексе Day 21 (`embeddinggemma`, fixed, top-4) expected source попал в выдачу в **9 случаях из 11 ожидаемых source paths** для 10 вопросов.
+
+Не попали:
+
+- `AIAdvent/Mac/AIAdventMacApp.swift` для вопроса о регистрации endpoints — вместо него retrieval выбрал документацию с теми же сведениями;
+- `AIAdvent/Mac/DocumentIndexSettingsStore.swift` как второй ожидаемый source для chunking defaults — Python `models.py` при этом был найден.
+
+Это retrieval-only проверка без LLM judge. Полное сравнение ответов выполняется в `RAG Evaluation` с API key пользователя.
 
 ## Установка
 
 ### Python
 
 ```bash
-cd MCPServer
+cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
 .venv/bin/uv sync --extra dev
 ```
 
@@ -200,68 +161,96 @@ ollama pull embeddinggemma
 
 ## Запуск
 
-Запустить Indexing MCP:
+Запустить четыре MCP-сервера в отдельных Terminal tabs:
 
 ```bash
-cd MCPServer
+cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
+.venv/bin/uv run aiadvent-research-mcp
+```
+
+```bash
+cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
+.venv/bin/uv run aiadvent-documents-mcp
+```
+
+```bash
+cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
+.venv/bin/uv run aiadvent-workspace-mcp
+```
+
+```bash
+cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
 .venv/bin/uv run aiadvent-indexing-mcp
 ```
 
-После этого запустить схему `AIAdventMac` в Xcode и открыть `Document Index` в toolbar или sidebar.
+Открыть проект:
 
-Индекс также можно построить без UI:
+```bash
+open /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/AIAdvent.xcodeproj
+```
+
+Выбрать scheme `AIAdventMac` и запустить приложение.
+
+Если индекс Day 21 уже существует, перестраивать его для первого RAG-запроса не обязательно. Для включения новых файлов проекта в corpus откройте `Document Index` и нажмите `Build both indexes`.
+
+## Быстрая демонстрация
+
+1. Ввести OpenAI API key.
+2. Выбрать `Without RAG`.
+3. Спросить:
+
+   ```text
+   Как Agent выполняет несколько последовательных MCP tool calls и каким лимитом они ограничены?
+   ```
+
+4. Повторить тот же вопрос в режиме `With RAG`.
+5. Показать `Last Retrieval`, citations и список Sources.
+6. Открыть `10-question comparison` и показать expectations, expected sources и итоговые метрики.
+
+Полный сценарий: [`RAG_SCREENCAST.md`](RAG_SCREENCAST.md).
+
+## Проверки
+
+Python:
 
 ```bash
 cd MCPServer
-.venv/bin/uv run aiadvent-build-index ..
+.venv/bin/uv run --extra dev pytest -q
 ```
 
-## Generated-артефакты
+macOS build:
 
-После успешного build создаются:
-
-```text
-MCPServer/output/document-index/
-├── aiadvent-index.sqlite3
-├── chunking-comparison.md
-├── index-manifest.json
-└── chunks-preview.jsonl
+```bash
+DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
+  xcodebuild -quiet \
+  -project AIAdvent.xcodeproj \
+  -scheme AIAdventMac \
+  -configuration Debug \
+  -destination 'platform=macOS' \
+  CODE_SIGNING_ALLOWED=NO build
 ```
 
-## Проверка
-
-Python tests:
+Real multi-MCP smoke:
 
 ```bash
 cd MCPServer
-.venv/bin/uv run --extra dev pytest
+.venv/bin/python scripts/smoke_multi_server.py
 ```
 
-Результат:
+Подробные проверки: [`RAG_TEST_CASES.md`](RAG_TEST_CASES.md).
+
+## Основные файлы
 
 ```text
-32 passed
+AIAdvent/App/RAGModels.swift
+AIAdvent/App/RAGSettingsStore.swift
+AIAdvent/App/Agent.swift
+AIAdvent/App/PromptBuilder.swift
+AIAdvent/Mac/RAGRetrievalClient.swift
+AIAdvent/Mac/RAGEvaluationModels.swift
+AIAdvent/Mac/RAGEvaluationViewModel.swift
+AIAdvent/Mac/RAGEvaluationView.swift
+MCPServer/src/indexing_mcp_server/server.py
+MCPServer/src/indexing_mcp_server/storage.py
+MCPServer/evaluation/rag-control-questions.json
 ```
-
-Проверены:
-
-- loaders и excludes;
-- fixed overlap;
-- structural chunking Markdown/Swift/Python;
-- стабильные IDs и метаданные;
-- SQLite schema и Float32 round-trip;
-- отсутствие chunks без embeddings;
-- изоляция failed runs;
-- comparison report и retrieval evaluation;
-- каталог MCP tools;
-- настоящий HTTP flow через четыре MCP-сервера;
-- декодирование Python-результата Swift-моделями;
-- сохранение и восстановление всех настроек Document Index;
-- сборка `AIAdventMac`.
-
-## Документация
-
-- [Подробный план](DOCUMENT_INDEXING_PLAN.md)
-- [Test cases](DOCUMENT_INDEXING_TEST_CASES.md)
-- [Пошаговый сценарий скринкаста](DOCUMENT_INDEXING_SCREENCAST.md)
-- [Команды MCP и smoke tests](MCPServer/README.md)

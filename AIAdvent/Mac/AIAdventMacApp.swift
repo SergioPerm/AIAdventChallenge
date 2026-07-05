@@ -27,6 +27,16 @@ struct AIAdventMacApp: App {
 		}
 		.defaultSize(width: 1_100, height: 820)
 		.windowResizability(.contentSize)
+
+		Window("RAG Evaluation", id: "rag-evaluation") {
+			if let viewModel = container.viewModel {
+				RAGEvaluationView(agentViewModel: viewModel)
+			} else {
+				MacStartupErrorView(errorText: container.startupErrorText)
+			}
+		}
+		.defaultSize(width: 1_180, height: 820)
+		.windowResizability(.contentSize)
 	}
 }
 
@@ -87,7 +97,8 @@ private final class AIAdventMacContainer: ObservableObject {
 				profileRepository: profileRepository,
 				taskStateRepository: taskStateRepository,
 				invariantRepository: invariantRepository,
-				mcpToolService: mcpToolService
+				mcpToolService: mcpToolService,
+				ragRetrievalService: RAGRetrievalClient()
 			)
 			viewModel = AIAdventRequestViewModel(agent: agent)
 		} catch {

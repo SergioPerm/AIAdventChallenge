@@ -7,7 +7,7 @@ import struct
 from pathlib import Path
 from typing import Any, Sequence
 
-from .models import ChunkPreview, Document, EmbeddedChunk, IndexSourceSummary
+from .models import ChunkPreview, Document, EmbeddedChunk, IndexSourceSummary, RetrievalHit
 
 
 SCHEMA = """
@@ -281,6 +281,99 @@ class SQLiteIndexStorage:
             """
         ).fetchone()
         return str(row["run_id"]) if row else None
+
+    def latest_embedding_config(self) -> tuple[str, str, int] | None:
+        row = self.connection.execute(
+            """
+            SELECT run_id, embedding_model, embedding_dimension
+            FROM index_runs
+            WHERE status = 'completed' AND embedding_dimension IS NOT NULL
+            ORDER BY completed_at DESC LIMIT 1
+            """
+        ).fetchone()
+        if row is None:
+            return None
+        return str(row["run_id"]), str(row["embedding_model"]), int(row["embedding_dimension"])
+
+    def search(
+        self,
+        *,
+        strategy: str,
+        query_vector: Sequence[float],
+        limit: int,
+    ) -> list[RetrievalHit]:
+        config = self.latest_embedding_config()
+        if config is None:
+            return []
+        run_id, _, dimension = config
+        if len(query_vector) != dimension:
+            raise ValueError(
+                f"Query embedding dimension {len(query_vector)} does not match index dimension {dimension}"
+            )
+
+        rows = self.connection.execute(
+            """
+            SELECT c.chunk_id, c.strategy, c.source, c.file_name, c.title, c.section,
+                   c.chunk_index, c.start_offset, c.end_offset, c.word_count, c.text,
+                   e.dimension, e.vector_blob
+            FROM chunks c
+            JOIN embeddings e ON e.run_id = c.run_id AND e.chunk_id = c.chunk_id
+            WHERE c.run_id = ? AND c.strategy = ?
+            """,
+            (run_id, strategy),
+        ).fetchall()
+
+        ranked: list[tuple[float, sqlite3.Row]] = []
+        for row in rows:
+            stored_dimension = int(row["dimension"])
+            if stored_dimension != dimension:
+                raise RuntimeError("Stored embeddings have inconsistent dimensions")
+            vector = struct.unpack(f"<{stored_dimension}f", row["vector_blob"])
+            score = sum(left * right for left, right in zip(query_vector, vector, strict=True))
+            ranked.append((score, row))
+        ranked.sort(key=lambda item: (-item[0], str(item[1]["chunk_id"])))
+
+        selected: list[tuple[float, sqlite3.Row]] = []
+        selected_chunk_ids: set[str] = set()
+        selected_sources: set[str] = set()
+        for item in ranked:
+            source = str(item[1]["source"])
+            if source in selected_sources:
+                continue
+            selected.append(item)
+            selected_sources.add(source)
+            selected_chunk_ids.add(str(item[1]["chunk_id"]))
+            if len(selected) == limit:
+                break
+        if len(selected) < limit:
+            for item in ranked:
+                chunk_id = str(item[1]["chunk_id"])
+                if chunk_id in selected_chunk_ids:
+                    continue
+                selected.append(item)
+                selected_chunk_ids.add(chunk_id)
+                if len(selected) == limit:
+                    break
+        selected.sort(key=lambda item: (-item[0], str(item[1]["chunk_id"])))
+
+        return [
+            RetrievalHit(
+                rank=rank,
+                score=round(score, 6),
+                chunk_id=str(row["chunk_id"]),
+                strategy=str(row["strategy"]),
+                source=str(row["source"]),
+                file_name=str(row["file_name"]),
+                title=str(row["title"]),
+                section=str(row["section"]),
+                chunk_index=int(row["chunk_index"]),
+                start_offset=int(row["start_offset"]),
+                end_offset=int(row["end_offset"]),
+                word_count=int(row["word_count"]),
+                text=str(row["text"]),
+            )
+            for rank, (score, row) in enumerate(selected, start=1)
+        ]
 
     def previews(
         self,

@@ -163,3 +163,29 @@ class IndexSourceSummary(BaseModel):
 
 class IndexSourceListResponse(BaseModel):
     sources: list[IndexSourceSummary] = Field(default_factory=list)
+
+
+class RetrievalHit(BaseModel):
+    rank: int
+    score: float
+    chunk_id: str
+    strategy: str
+    source: str
+    file_name: str
+    title: str
+    section: str
+    chunk_index: int
+    start_offset: int
+    end_offset: int
+    word_count: int
+    text: str
+
+
+class SearchIndexResponse(BaseModel):
+    query: str
+    strategy: str
+    top_k: int
+    run_id: str
+    embedding_model: str
+    embedding_dimension: int
+    hits: list[RetrievalHit] = Field(default_factory=list)

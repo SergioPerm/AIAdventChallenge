@@ -77,6 +77,38 @@ private extension AIAdventDesktopView {
 						.platformPasswordInput()
 			}
 
+			Section("RAG") {
+				Picker("Answer mode", selection: $viewModel.ragMode) {
+					ForEach(RAGMode.allCases) { mode in
+						Text(mode.title).tag(mode)
+					}
+				}
+				.pickerStyle(.segmented)
+				.disabled(viewModel.isLoading)
+
+				if viewModel.ragMode == .withRAG {
+					Picker("Chunks", selection: $viewModel.ragStrategy) {
+						ForEach(RAGChunkStrategy.allCases) { strategy in
+							Text(strategy.title).tag(strategy)
+						}
+					}
+					.disabled(viewModel.isLoading)
+
+					Stepper(value: $viewModel.ragTopK, in: 1...12) {
+						Text("Top-K: \(viewModel.ragTopK)")
+					}
+					.disabled(viewModel.isLoading)
+
+					Text("The question is embedded locally, matched against the latest completed index, and grounded context is sent to the LLM.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+
+				Button("Open 10-question comparison") {
+					openWindow(id: "rag-evaluation")
+				}
+			}
+
 			Section("MCP") {
 				Toggle(
 					"Use MCP orchestration",
@@ -125,6 +157,34 @@ private extension AIAdventDesktopView {
 									.foregroundStyle(.secondary)
 							}
 						}
+					}
+				}
+			}
+
+			if let retrieval = viewModel.lastRetrieval {
+				Section("Last Retrieval") {
+					Text("\(retrieval.strategy) · \(retrieval.embeddingModel) · \(retrieval.hits.count) chunks")
+						.font(.caption.monospaced())
+						.foregroundStyle(.secondary)
+
+					ForEach(retrieval.hits) { hit in
+						VStack(alignment: .leading, spacing: 3) {
+							HStack {
+								Text("S\(hit.rank)")
+									.font(.caption.bold().monospaced())
+								Spacer()
+								Text(hit.score, format: .number.precision(.fractionLength(4)))
+									.font(.caption.monospacedDigit())
+							}
+							Text(hit.source)
+								.font(.caption)
+								.lineLimit(2)
+							Text(hit.section)
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+								.lineLimit(2)
+						}
+						.help(hit.text)
 					}
 				}
 			}
@@ -188,7 +248,7 @@ private extension AIAdventDesktopView {
 			VStack(alignment: .leading, spacing: 2) {
 				Text("AI Agent")
 					.font(.headline)
-				Text("\(viewModel.selectedModel.title) · \(activeProfileText) · task \(activeTaskText) · memory \(includedLayersText)")
+				Text("\(viewModel.selectedModel.title) · \(viewModel.ragMode.title) · \(activeProfileText) · task \(activeTaskText) · memory \(includedLayersText)")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}

@@ -30,7 +30,8 @@ struct PromptBuilder {
 		shortTermNotes: [MemoryEntry],
 		shortTermSummary: String?,
 		messages: [ChatMessage],
-		additionalUserMessage: String? = nil
+		additionalUserMessage: String? = nil,
+		ragContext: RAGSearchResponse? = nil
 	) -> PromptBuildResult {
 		let systemText = makeSystemText(
 			assistantPromptSettings: assistantPromptSettings,
@@ -41,11 +42,17 @@ struct PromptBuilder {
 			longTermMemory: longTermMemory,
 			workingMemory: workingMemory,
 			shortTermNotes: shortTermNotes,
-			shortTermSummary: shortTermSummary
+			shortTermSummary: shortTermSummary,
+			ragContext: ragContext
 		)
-		let recentMessages = settings.includeShortTermMemory
-			? messages.suffix(lastMessagesCount).map(OpenAIChatMessage.init(message:))
-			: messages.suffix(1).map(OpenAIChatMessage.init(message:))
+		let recentMessages: [OpenAIChatMessage]
+		if ragContext != nil {
+			recentMessages = messages.suffix(1).map(OpenAIChatMessage.init(message:))
+		} else {
+			recentMessages = settings.includeShortTermMemory
+				? messages.suffix(lastMessagesCount).map(OpenAIChatMessage.init(message:))
+				: messages.suffix(1).map(OpenAIChatMessage.init(message:))
+		}
 		let additionalMessages = additionalUserMessage.map {
 			[OpenAIChatMessage(role: "user", content: $0)]
 		} ?? []
@@ -71,7 +78,8 @@ struct PromptBuilder {
 		longTermMemory: [MemoryEntry],
 		workingMemory: [MemoryEntry],
 		shortTermNotes: [MemoryEntry],
-		shortTermSummary: String?
+		shortTermSummary: String?,
+		ragContext: RAGSearchResponse?
 	) -> String {
 		var sections = [
 			assistantPromptSettings.systemInstructions,
@@ -100,6 +108,10 @@ struct PromptBuilder {
 			}
 
 			sections.append(makeMemoryBlock(title: "Short-term notes", entries: shortTermNotes))
+		}
+
+		if let ragContext {
+			sections.append(ragContext.promptBlock)
 		}
 
 		return sections

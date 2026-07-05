@@ -14,6 +14,7 @@ from .models import (
     ChunkPreviewResponse,
     IndexSourceListResponse,
     IndexSummaryResponse,
+    SearchIndexResponse,
 )
 from .pipeline import IndexingPipeline
 from .storage import SQLiteIndexStorage
@@ -122,6 +123,65 @@ def list_index_sources(
     with SQLiteIndexStorage(database_path) as storage:
         sources = storage.source_summaries(limit)
     return IndexSourceListResponse(sources=sources)
+
+
+@mcp.tool(
+    name="search_index",
+    description=(
+        "Search the latest completed local document index for chunks relevant to a question. "
+        "The server embeds the question with the same Ollama model used by the index and ranks "
+        "stored normalized vectors by cosine similarity. Results prefer distinct source files "
+        "before adding more chunks from a source already selected."
+    ),
+)
+async def search_index(
+    question: Annotated[
+        str,
+        Field(min_length=1, max_length=8_000, description="Question to retrieve context for"),
+    ],
+    strategy: Annotated[
+        Literal["fixed", "structural"],
+        Field(default="fixed", description="Chunking strategy to search"),
+    ] = "fixed",
+    top_k: Annotated[int, Field(default=4, ge=1, le=12)] = 4,
+) -> SearchIndexResponse:
+    normalized_question = " ".join(question.split())
+    if not normalized_question:
+        raise ValueError("question cannot contain only whitespace")
+    database_path = IndexingPipeline().output_directory / "aiadvent-index.sqlite3"
+    if not database_path.exists():
+        raise ValueError("No document index exists. Build the index before using RAG.")
+
+    with SQLiteIndexStorage(database_path) as storage:
+        config = storage.latest_embedding_config()
+    if config is None:
+        raise ValueError("No completed document index exists. Build the index before using RAG.")
+    run_id, embedding_model, embedding_dimension = config
+
+    embedder = OllamaEmbeddingProvider(
+        model=embedding_model,
+        base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+    )
+    try:
+        await embedder.health_check()
+        query_vector = (await embedder.embed_batch([normalized_question]))[0]
+    finally:
+        await embedder.close()
+
+    with SQLiteIndexStorage(database_path) as storage:
+        hits = storage.search(strategy=strategy, query_vector=query_vector, limit=top_k)
+    if not hits:
+        raise ValueError(f"The latest index has no chunks for strategy '{strategy}'.")
+
+    return SearchIndexResponse(
+        query=normalized_question,
+        strategy=strategy,
+        top_k=top_k,
+        run_id=run_id,
+        embedding_model=embedding_model,
+        embedding_dimension=embedding_dimension,
+        hits=hits,
+    )
 
 
 application = mcp.streamable_http_app()

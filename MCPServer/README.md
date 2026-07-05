@@ -89,7 +89,7 @@ Endpoints:
 | Research MCP | `http://127.0.0.1:8000/mcp` | `search` |
 | Documents MCP | `http://127.0.0.1:8001/mcp` | `summarize`, `compare`, `render_report` |
 | Workspace MCP | `http://127.0.0.1:8002/mcp` | `save_markdown`, `read_file`, `verify_file` |
-| Indexing MCP | `http://127.0.0.1:8003/mcp` | `build_index`, `get_index_summary`, `inspect_chunks`, `list_index_sources` |
+| Indexing MCP | `http://127.0.0.1:8003/mcp` | `build_index`, `get_index_summary`, `inspect_chunks`, `list_index_sources`, `search_index` |
 
 ## Day 21 document indexing
 
@@ -143,6 +143,41 @@ indexing__build_index
 indexing__get_index_summary
 indexing__inspect_chunks
 indexing__list_index_sources
+indexing__search_index
+```
+
+## Day 22: semantic retrieval
+
+`search_index` выполняет обязательный retrieval-шаг RAG над последним completed SQLite-индексом:
+
+```text
+question → Ollama query embedding → cosine similarity → ranked chunks
+```
+
+Аргументы:
+
+- `question` — непустой вопрос;
+- `strategy` — `fixed` или `structural`, default `fixed`;
+- `top_k` — от 1 до 12, default 4.
+
+Модель и dimension берутся из metadata активного index run. Query embedding создаётся той же моделью, после чего stored little-endian Float32 vectors декодируются и ранжируются по dot product нормализованных векторов. Финальная выборка предпочитает разные source-файлы и добавляет второй chunk одного source только при нехватке уникальных sources.
+
+Ответ содержит `rank`, `score`, `source`, `section`, `chunk_id`, offsets и полный текст каждого найденного чанка.
+
+Пример MCP call:
+
+```json
+{
+  "question": "Где регистрируются MCP endpoints?",
+  "strategy": "fixed",
+  "top_k": 4
+}
+```
+
+Контрольный набор Day 22 находится в:
+
+```text
+evaluation/rag-control-questions.json
 ```
 
 For example, a model call to `documents__compare` is routed to native tool `compare` at `http://127.0.0.1:8001/mcp`.

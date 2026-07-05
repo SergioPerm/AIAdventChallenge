@@ -6,6 +6,15 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published var apiKey: String = ""
 	@Published var selectedModel: AIAdventModel = .simple
 	@Published var inputText: String = ""
+	@Published var ragMode: RAGMode {
+		didSet { ragSettingsStore.saveMode(ragMode) }
+	}
+	@Published var ragStrategy: RAGChunkStrategy {
+		didSet { ragSettingsStore.saveStrategy(ragStrategy) }
+	}
+	@Published var ragTopK: Int {
+		didSet { ragSettingsStore.saveTopK(ragTopK) }
+	}
 	@Published private(set) var messages: [ChatMessage] = []
 	@Published private(set) var usageSummary: ChatUsageSummary = .empty
 	@Published private(set) var shortTermSummary: String?
@@ -26,6 +35,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published private(set) var checkpointMessageID: String?
 	@Published private(set) var isMCPEnabled: Bool = true
 	@Published private(set) var mcpExecutionTrace: [MCPToolExecutionEvent] = []
+	@Published private(set) var lastRetrieval: RAGSearchResponse?
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
@@ -36,9 +46,15 @@ final class AIAdventRequestViewModel: ObservableObject {
 	}
 
 	private let agent: Agent
+	private let ragSettingsStore: RAGSettingsStore
 
-	init(agent: Agent) {
+	init(agent: Agent, ragSettingsStore: RAGSettingsStore = RAGSettingsStore()) {
 		self.agent = agent
+		self.ragSettingsStore = ragSettingsStore
+		let settings = ragSettingsStore.load()
+		ragMode = settings.mode
+		ragStrategy = settings.strategy
+		ragTopK = settings.topK
 		bindAgent()
 		agent.loadHistory()
 	}
@@ -49,7 +65,10 @@ final class AIAdventRequestViewModel: ObservableObject {
 		await agent.send(
 			text,
 			apiKey: apiKey,
-			model: selectedModel
+			model: selectedModel,
+			ragMode: ragMode,
+			ragStrategy: ragStrategy,
+			ragTopK: ragTopK
 		)
 	}
 
@@ -251,6 +270,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 		agent.$mcpExecutionTrace
 			.assign(to: &$mcpExecutionTrace)
+
+		agent.$lastRetrieval
+			.assign(to: &$lastRetrieval)
 
 		agent.$isLoading
 			.assign(to: &$isLoading)

@@ -68,6 +68,7 @@ async def main() -> None:
             "get_index_summary",
             "inspect_chunks",
             "list_index_sources",
+            "search_index",
         ],
     }
     if tool_sets != expected_tool_sets:
@@ -144,6 +145,19 @@ async def main() -> None:
         )
         if not source_list["sources"]:
             raise AssertionError("Indexing MCP returned no comparable sources")
+        retrieval = await call_tool(
+            ENDPOINTS["indexing"],
+            "search_index",
+            {
+                "question": "Where are MCP server endpoints registered?",
+                "strategy": "fixed",
+                "top_k": 4,
+            },
+        )
+        if not retrieval["hits"]:
+            raise AssertionError("Indexing MCP returned no RAG retrieval hits")
+        if retrieval["top_k"] != 4:
+            raise AssertionError("Indexing MCP did not preserve the requested top-k")
 
         print(
             json.dumps(
@@ -159,6 +173,7 @@ async def main() -> None:
                         "indexing/get_index_summary",
                         "indexing/inspect_chunks",
                         "indexing/list_index_sources",
+                        "indexing/search_index",
                     ],
                     "filename": saved["filename"],
                     "bytes": saved["bytes_written"],

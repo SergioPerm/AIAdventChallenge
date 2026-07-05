@@ -59,10 +59,26 @@ async def test_pipeline_builds_both_strategies_embeddings_and_artifacts(tmp_path
         source_summaries = storage.source_summaries()
         fixed_previews = storage.previews("fixed", limit=100, source="README.md")
         structural_previews = storage.previews("structural", limit=100, source="README.md")
+        query_vector = (await DeterministicEmbeddingProvider(dimension=32).embed_batch(
+            ["SQLite vector index"]
+        ))[0]
+        retrieval_hits = storage.search(
+            strategy="fixed",
+            query_vector=query_vector,
+            limit=4,
+        )
     assert any(item.source == "README.md" for item in source_summaries)
     assert fixed_previews and structural_previews
     assert all(item.source == "README.md" for item in fixed_previews + structural_previews)
     assert all(item.end_offset > item.start_offset for item in fixed_previews + structural_previews)
+    assert 1 <= len(retrieval_hits) <= 4
+    assert [item.rank for item in retrieval_hits] == list(range(1, len(retrieval_hits) + 1))
+    assert retrieval_hits == sorted(retrieval_hits, key=lambda item: item.score, reverse=True)
+    assert retrieval_hits[0].source == "README.md"
+
+    with SQLiteIndexStorage(Path(response.database_path)) as storage:
+        with pytest.raises(ValueError, match="does not match index dimension"):
+            storage.search(strategy="fixed", query_vector=[1.0, 0.0], limit=4)
 
     connection = sqlite3.connect(response.database_path)
     try:

@@ -24,6 +24,7 @@ final class Agent: ObservableObject {
 	@Published private(set) var checkpointMessageID: String?
 	@Published private(set) var isMCPEnabled = true
 	@Published private(set) var mcpExecutionTrace: [MCPToolExecutionEvent] = []
+	@Published private(set) var lastRetrieval: RAGSearchResponse?
 	@Published private(set) var isLoading = false
 	@Published private(set) var errorText: String?
 
@@ -35,6 +36,7 @@ final class Agent: ObservableObject {
 	private let taskStateRepository: TaskStateRepository
 	private let invariantRepository: InvariantRepository
 	private let mcpToolService: (any MCPToolServicing)?
+	private let ragRetrievalService: (any RAGRetrievalServicing)?
 	private let promptBuilder: PromptBuilder
 	private var usageMetrics: [ChatUsageMetrics] = []
 
@@ -45,7 +47,8 @@ final class Agent: ObservableObject {
 		profileRepository: ProfileRepository,
 		taskStateRepository: TaskStateRepository,
 		invariantRepository: InvariantRepository,
-		mcpToolService: (any MCPToolServicing)? = nil
+		mcpToolService: (any MCPToolServicing)? = nil,
+		ragRetrievalService: (any RAGRetrievalServicing)? = nil
 	) {
 		self.networkClient = networkClient
 		self.historyRepository = historyRepository
@@ -54,6 +57,7 @@ final class Agent: ObservableObject {
 		self.taskStateRepository = taskStateRepository
 		self.invariantRepository = invariantRepository
 		self.mcpToolService = mcpToolService
+		self.ragRetrievalService = ragRetrievalService
 		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
 
@@ -78,7 +82,10 @@ final class Agent: ObservableObject {
 	func send(
 		_ text: String,
 		apiKey: String,
-		model: AIAdventModel
+		model: AIAdventModel,
+		ragMode: RAGMode = .withoutRAG,
+		ragStrategy: RAGChunkStrategy = .fixed,
+		ragTopK: Int = 4
 	) async {
 		let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
 		let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -106,6 +113,7 @@ final class Agent: ObservableObject {
 		}
 
 		mcpExecutionTrace = []
+		lastRetrieval = nil
 		isLoading = true
 		defer {
 			isLoading = false
@@ -116,12 +124,30 @@ final class Agent: ObservableObject {
 			let requestText = try prepareTaskCommandForModelIfNeeded(taskCommand) ?? trimmedText
 			try saveLongTermMemoryDirectiveIfNeeded(from: requestText)
 			try reloadMemory()
-			let prompt = makeRequestMessages(additionalUserMessage: taskCommand == nil ? nil : requestText)
+			let retrieval: RAGSearchResponse?
+			if ragMode == .withRAG {
+				guard let ragRetrievalService else {
+					throw AgentToolError.ragServiceUnavailable
+				}
+				retrieval = try await ragRetrievalService.search(
+					question: requestText,
+					strategy: ragStrategy,
+					topK: ragTopK
+				)
+				lastRetrieval = retrieval
+			} else {
+				retrieval = nil
+			}
+			let prompt = makeRequestMessages(
+				additionalUserMessage: taskCommand == nil ? nil : requestText,
+				ragContext: retrieval
+			)
 			lastPromptPreview = prompt.preview
 			let result = try await executeAgentRequest(
 				apiKey: key,
 				model: model,
-				messages: prompt.messages
+				messages: prompt.messages,
+				allowMCPTools: ragMode == .withoutRAG
 			)
 			let assistantMessage = ChatMessage(
 				role: .assistant,
@@ -144,9 +170,10 @@ final class Agent: ObservableObject {
 	private func executeAgentRequest(
 		apiKey: String,
 		model: AIAdventModel,
-		messages initialMessages: [OpenAIChatMessage]
+		messages initialMessages: [OpenAIChatMessage],
+		allowMCPTools: Bool = true
 	) async throws -> (text: String, usage: OpenAIResponse.Usage?) {
-		let tools = try await loadMCPTools()
+		let tools = allowMCPTools ? try await loadMCPTools() : []
 		var requestMessages = initialMessages
 		var accumulatedUsage: OpenAIResponse.Usage?
 		let maximumToolRounds = 8
@@ -304,6 +331,7 @@ final class Agent: ObservableObject {
 			branches = [.main]
 			activeBranchID = ChatBranch.mainID
 			checkpointMessageID = nil
+			lastRetrieval = nil
 			errorText = nil
 			try reloadMemory()
 		} catch {
@@ -1045,7 +1073,10 @@ final class Agent: ObservableObject {
 		"""
 	}
 
-	private func makeRequestMessages(additionalUserMessage: String? = nil) -> PromptBuildResult {
+	private func makeRequestMessages(
+		additionalUserMessage: String? = nil,
+		ragContext: RAGSearchResponse? = nil
+	) -> PromptBuildResult {
 		promptBuilder.build(
 			assistantPromptSettings: assistantPromptSettings,
 			activeProfile: activeProfile,
@@ -1057,7 +1088,8 @@ final class Agent: ObservableObject {
 			shortTermNotes: shortTermMemory,
 			shortTermSummary: shortTermSummary,
 			messages: messages,
-			additionalUserMessage: additionalUserMessage
+			additionalUserMessage: additionalUserMessage,
+			ragContext: ragContext
 		)
 	}
 
@@ -1246,6 +1278,7 @@ private enum AgentToolError: LocalizedError {
 	case emptyModelResponse
 	case maximumToolRoundsReached
 	case mcpServiceUnavailable
+	case ragServiceUnavailable
 	case mcpConnectionFailed(String)
 	case unknownTool(String)
 
@@ -1257,6 +1290,8 @@ private enum AgentToolError: LocalizedError {
 				return "The agent exceeded the maximum number of MCP tool rounds."
 			case .mcpServiceUnavailable:
 				return "MCP tools are not available in this application target."
+			case .ragServiceUnavailable:
+				return "RAG retrieval is not available in this application target."
 			case let .mcpConnectionFailed(details):
 				return "Cannot load the registered MCP servers. Start all MCP servers and try again. Details: \(details)"
 			case let .unknownTool(name):

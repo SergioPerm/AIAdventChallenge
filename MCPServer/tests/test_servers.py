@@ -4,6 +4,7 @@ import pytest
 
 from documents_mcp_server.server import mcp as documents_mcp
 from indexing_mcp_server.server import mcp as indexing_mcp
+from indexing_mcp_server.server import search_index
 from research_mcp_server.models import SearchResponse
 from research_mcp_server.server import mcp as research_mcp
 from research_mcp_server.server import search
@@ -25,6 +26,7 @@ async def test_servers_register_independent_tool_sets() -> None:
         "get_index_summary",
         "inspect_chunks",
         "list_index_sources",
+        "search_index",
     }
     assert set(research_tools["search"].inputSchema["required"]) == {"query"}
     assert set(document_tools["compare"].inputSchema["required"]) == {"contents"}
@@ -33,6 +35,7 @@ async def test_servers_register_independent_tool_sets() -> None:
     assert set(workspace_tools["verify_file"].inputSchema["required"]) == {"filename"}
     assert set(indexing_tools["build_index"].inputSchema["required"]) == {"corpus_root"}
     assert set(indexing_tools["inspect_chunks"].inputSchema["required"]) == {"strategy"}
+    assert set(indexing_tools["search_index"].inputSchema["required"]) == {"question"}
 
 
 @pytest.mark.asyncio
@@ -68,3 +71,9 @@ async def test_search_rejects_invalid_language_before_network(monkeypatch) -> No
 
     with pytest.raises(ValueError, match="language code"):
         await search("Swift", language="../en")
+
+
+@pytest.mark.asyncio
+async def test_index_search_rejects_whitespace_question_before_io() -> None:
+    with pytest.raises(ValueError, match="only whitespace"):
+        await search_index("   ")

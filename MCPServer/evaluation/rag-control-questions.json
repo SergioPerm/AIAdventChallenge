@@ -1,0 +1,83 @@
+[
+  {
+    "id": "q01",
+    "question": "Какие локальные MCP-серверы регистрирует macOS-приложение и на каких портах?",
+    "expectation": "Research — 8000, Documents — 8001, Workspace — 8002, Indexing — 8003.",
+    "expected_sources": [
+      "AIAdvent/Mac/AIAdventMacApp.swift"
+    ]
+  },
+  {
+    "id": "q02",
+    "question": "Как формируется qualified name MCP-инструмента и как он связывается с сервером?",
+    "expectation": "Имя строится как serverID + '__' + nativeToolName; route хранит serverID и native tool name.",
+    "expected_sources": [
+      "AIAdvent/App/MCPToolService.swift"
+    ]
+  },
+  {
+    "id": "q03",
+    "question": "Как Agent выполняет несколько последовательных MCP tool calls и каким лимитом они ограничены?",
+    "expectation": "Agent добавляет assistant tool call и каждый tool result в сообщения, выполняет вызовы последовательно и ограничивает цикл восемью tool-раундами.",
+    "expected_sources": [
+      "AIAdvent/App/Agent.swift"
+    ]
+  },
+  {
+    "id": "q04",
+    "question": "Какие три слоя памяти определены в AIAdvent?",
+    "expectation": "Short-term, working и long-term memory; они представлены cases shortTerm, working и longTerm.",
+    "expected_sources": [
+      "AIAdvent/App/MemoryModels.swift"
+    ]
+  },
+  {
+    "id": "q05",
+    "question": "Как MemoryRepository обновляет memory entry и фиксирует это изменение?",
+    "expectation": "В GRDB-транзакции ищется запись по layer, branchID и key, затем record сохраняется и добавляется MemoryEvent с action upsert.",
+    "expected_sources": [
+      "AIAdvent/App/MemoryRepository.swift"
+    ]
+  },
+  {
+    "id": "q06",
+    "question": "Какие параметры Wikipedia API формирует WikipediaSearchClient.search и как метод сортирует raw_pages по полю index?",
+    "expectation": "Используется Wikipedia API action=query с generator=search, extracts и info; endpoint зависит от language, результаты сортируются по index.",
+    "expected_sources": [
+      "MCPServer/src/research_mcp_server/search_client.py"
+    ]
+  },
+  {
+    "id": "q07",
+    "question": "Как AIAdventDesktopView строит sidebar Section Memory Layers с Toggle для MemoryLayer.allCases и открывает Memory sheet?",
+    "expectation": "В sidebar секции Memory Layers есть toggle для каждого MemoryLayer; отдельное окно открывается кнопкой Open Memory или toolbar-кнопкой Memory.",
+    "expected_sources": [
+      "AIAdvent/Mac/AIAdventDesktopView.swift"
+    ]
+  },
+  {
+    "id": "q08",
+    "question": "Какие CLI entry points объявлены в Python package проекта?",
+    "expectation": "Объявлены aiadvent-research-mcp, aiadvent-documents-mcp, aiadvent-workspace-mcp, aiadvent-indexing-mcp и aiadvent-build-index.",
+    "expected_sources": [
+      "MCPServer/pyproject.toml"
+    ]
+  },
+  {
+    "id": "q09",
+    "question": "Каковы значения chunking по умолчанию для fixed и structural стратегий?",
+    "expectation": "Fixed size — 220 слов с overlap 40; structural max — 320 слов с overlap 30.",
+    "expected_sources": [
+      "AIAdvent/Mac/DocumentIndexSettingsStore.swift",
+      "MCPServer/src/indexing_mcp_server/models.py"
+    ]
+  },
+  {
+    "id": "q10",
+    "question": "В каком формате embeddings сохраняются в локальном SQLite-индексе?",
+    "expectation": "Нормализованные векторы сохраняются как little-endian Float32 BLOB; рядом хранятся dimension и vector_norm.",
+    "expected_sources": [
+      "MCPServer/src/indexing_mcp_server/storage.py"
+    ]
+  }
+]
