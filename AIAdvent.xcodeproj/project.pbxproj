@@ -93,6 +93,10 @@
 		C0DE00012F00000000000037 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F00000000000039 /* MCP */; };
 		C0DE00012F0000000000003A /* MCPClientService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000003B /* MCPClientService.swift */; };
 		C0DE00012F0000000000003C /* MCPToolService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000057 /* MCPToolService.swift */; };
+		C0DE00012F00000000000040 /* DocumentIndexModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000043 /* DocumentIndexModels.swift */; };
+		C0DE00012F00000000000041 /* DocumentIndexClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000044 /* DocumentIndexClient.swift */; };
+		C0DE00012F00000000000042 /* DocumentIndexView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000045 /* DocumentIndexView.swift */; };
+		C0DE00012F00000000000046 /* DocumentIndexSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000047 /* DocumentIndexSettingsStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -189,6 +193,10 @@
 		C0DE00012F0000000000000B /* AIAdventDesktopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventDesktopView.swift; sourceTree = "<group>"; };
 		C0DE00012F0000000000000C /* PlatformSwiftUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformSwiftUI.swift; sourceTree = "<group>"; };
 		C0DE00012F0000000000003B /* MCPClientService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPClientService.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000043 /* DocumentIndexModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentIndexModels.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000044 /* DocumentIndexClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentIndexClient.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000045 /* DocumentIndexView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentIndexView.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000047 /* DocumentIndexSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentIndexSettingsStore.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000020 /* MemoryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryModels.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000021 /* MemoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryRepository.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000022 /* PromptBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptBuilder.swift; sourceTree = "<group>"; };
@@ -456,6 +464,10 @@
 				C0DE00012F0000000000000A /* AIAdventMacApp.swift */,
 				C0DE00012F0000000000000B /* AIAdventDesktopView.swift */,
 				C0DE00012F0000000000003B /* MCPClientService.swift */,
+				C0DE00012F00000000000043 /* DocumentIndexModels.swift */,
+				C0DE00012F00000000000044 /* DocumentIndexClient.swift */,
+				C0DE00012F00000000000045 /* DocumentIndexView.swift */,
+				C0DE00012F00000000000047 /* DocumentIndexSettingsStore.swift */,
 			);
 			path = Mac;
 			sourceTree = "<group>";
@@ -665,6 +677,10 @@
 				C0DE00012F0000000000000E /* AIAdventDesktopView.swift in Sources */,
 				C0DE00012F0000000000003A /* MCPClientService.swift in Sources */,
 				C0DE00012F0000000000003C /* MCPToolService.swift in Sources */,
+				C0DE00012F00000000000040 /* DocumentIndexModels.swift in Sources */,
+				C0DE00012F00000000000041 /* DocumentIndexClient.swift in Sources */,
+				C0DE00012F00000000000042 /* DocumentIndexView.swift in Sources */,
+				C0DE00012F00000000000046 /* DocumentIndexSettingsStore.swift in Sources */,
 				C0DE00012F00000000000010 /* PlatformSwiftUI.swift in Sources */,
 				C0DE00012F00000000000011 /* AIAdventRequestViewModel.swift in Sources */,
 				C0DE00012F00000000000012 /* OpenAIResponseRequest.swift in Sources */,

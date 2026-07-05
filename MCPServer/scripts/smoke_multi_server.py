@@ -13,6 +13,7 @@ ENDPOINTS = {
     "research": "http://127.0.0.1:8000/mcp",
     "documents": "http://127.0.0.1:8001/mcp",
     "workspace": "http://127.0.0.1:8002/mcp",
+    "indexing": "http://127.0.0.1:8003/mcp",
 }
 T = TypeVar("T")
 
@@ -62,6 +63,12 @@ async def main() -> None:
         "research": ["search"],
         "documents": ["summarize", "compare", "render_report"],
         "workspace": ["save_markdown", "read_file", "verify_file"],
+        "indexing": [
+            "build_index",
+            "get_index_summary",
+            "inspect_chunks",
+            "list_index_sources",
+        ],
     }
     if tool_sets != expected_tool_sets:
         raise AssertionError(f"Unexpected MCP tool sets: {tool_sets}")
@@ -116,6 +123,28 @@ async def main() -> None:
         if "Kotlin structured concurrency" not in report["markdown"]:
             raise AssertionError("Rendered report lost the Kotlin research result")
 
+        index_summary = await call_tool(
+            ENDPOINTS["indexing"],
+            "get_index_summary",
+            {},
+        )
+        if index_summary["available"] is not True:
+            raise AssertionError("Indexing MCP did not expose the completed local index")
+        chunk_preview = await call_tool(
+            ENDPOINTS["indexing"],
+            "inspect_chunks",
+            {"strategy": "structural", "limit": 2},
+        )
+        if not chunk_preview["chunks"]:
+            raise AssertionError("Indexing MCP returned no structural chunk previews")
+        source_list = await call_tool(
+            ENDPOINTS["indexing"],
+            "list_index_sources",
+            {"limit": 20},
+        )
+        if not source_list["sources"]:
+            raise AssertionError("Indexing MCP returned no comparable sources")
+
         print(
             json.dumps(
                 {
@@ -127,6 +156,9 @@ async def main() -> None:
                         "documents/render_report",
                         "workspace/save_markdown",
                         "workspace/verify_file",
+                        "indexing/get_index_summary",
+                        "indexing/inspect_chunks",
+                        "indexing/list_index_sources",
                     ],
                     "filename": saved["filename"],
                     "bytes": saved["bytes_written"],

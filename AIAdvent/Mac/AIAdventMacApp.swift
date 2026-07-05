@@ -21,6 +21,12 @@ struct AIAdventMacApp: App {
 		.commands {
 			CommandGroup(replacing: .newItem) { }
 		}
+
+		Window("Document Index", id: "document-index") {
+			DocumentIndexView()
+		}
+		.defaultSize(width: 1_100, height: 820)
+		.windowResizability(.contentSize)
 	}
 }
 
@@ -63,6 +69,11 @@ private final class AIAdventMacContainer: ObservableObject {
 						id: "workspace",
 						title: "Workspace MCP",
 						endpoint: URL(string: "http://127.0.0.1:8002/mcp")!
+					),
+					MCPServerConfiguration(
+						id: "indexing",
+						title: "Document Indexing MCP",
+						endpoint: URL(string: "http://127.0.0.1:8003/mcp")!
 					),
 				],
 				clientFactory: { configuration in

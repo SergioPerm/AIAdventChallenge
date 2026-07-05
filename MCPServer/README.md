@@ -1,6 +1,6 @@
-# AIAdvent MCP Orchestration Servers
+# AIAdvent MCP Orchestration and Document Indexing
 
-Three independent FastMCP servers used by the AIAdventMac agent:
+Four independent FastMCP servers used by AIAdventMac:
 
 ```text
 OpenAI model
@@ -8,7 +8,8 @@ OpenAI model
 MultiMCPToolService
     ├── Research MCP  :8000
     ├── Documents MCP :8001
-    └── Workspace MCP :8002
+    ├── Workspace MCP :8002
+    └── Indexing MCP  :8003
 ```
 
 The model chooses tools and their order. Swift only discovers tools, qualifies their names, routes calls to the owning server, and returns results to the model. The Python servers do not call each other and do not contain a hard-coded workflow.
@@ -17,9 +18,18 @@ The model chooses tools and their order. Swift only discovers tools, qualifies t
 
 - Python 3.11+
 - `uv`
+- Ollama with `embeddinggemma` for real document-index builds
 - an OpenAI API key for model-driven orchestration in AIAdventMac
 
 Wikipedia search is public and does not require an API key. The document tools are deterministic and do not make model calls.
+
+Install and start the local embedding runtime:
+
+```bash
+brew install ollama
+brew services start ollama
+ollama pull embeddinggemma
+```
 
 ## Install
 
@@ -35,15 +45,18 @@ MCP_HOST=127.0.0.1
 RESEARCH_MCP_PORT=8000
 DOCUMENTS_MCP_PORT=8001
 WORKSPACE_MCP_PORT=8002
+INDEXING_MCP_PORT=8003
+OLLAMA_BASE_URL=http://127.0.0.1:11434
 WIKIPEDIA_HTTP_TIMEOUT_SECONDS=15
 MCP_OUTPUT_DIR=./output
+MCP_INDEX_OUTPUT_DIR=./output/document-index
 ```
 
 Generated files stay under `MCPServer/output/`, which is ignored by Git.
 
 ## Run all servers
 
-Open three terminal sessions in `MCPServer/`.
+Open four terminal sessions in `MCPServer/`.
 
 Research MCP:
 
@@ -63,6 +76,12 @@ Workspace MCP:
 .venv/bin/uv run aiadvent-workspace-mcp
 ```
 
+Indexing MCP:
+
+```bash
+.venv/bin/uv run aiadvent-indexing-mcp
+```
+
 Endpoints:
 
 | Server | Endpoint | Native tools |
@@ -70,6 +89,43 @@ Endpoints:
 | Research MCP | `http://127.0.0.1:8000/mcp` | `search` |
 | Documents MCP | `http://127.0.0.1:8001/mcp` | `summarize`, `compare`, `render_report` |
 | Workspace MCP | `http://127.0.0.1:8002/mcp` | `save_markdown`, `read_file`, `verify_file` |
+| Indexing MCP | `http://127.0.0.1:8003/mcp` | `build_index`, `get_index_summary`, `inspect_chunks`, `list_index_sources` |
+
+## Day 21 document indexing
+
+The indexing pipeline reads Markdown, plain text, Swift, Python, TOML and text-based PDF files. Generated folders such as `.git`, `.build`, `.pytest_cache`, `DerivedData`, `.venv`, `__pycache__` and `output` are skipped.
+
+Every run applies both strategies to the same corpus snapshot:
+
+- `fixed`: 220-word windows with 40-word overlap by default;
+- `structural`: Markdown headings, Swift/Python declarations, TOML sections and PDF pages, with oversized sections capped at 320 words.
+
+Every chunk includes `source`, `file_name`, `title`, `section`, stable `chunk_id`, strategy, offsets, size and document type. Ollama generates batch embeddings through `POST /api/embed`; normalized vectors are stored as little-endian Float32 BLOBs in SQLite.
+
+Build from the macOS `Document Index` sheet or from the command line:
+
+```bash
+.venv/bin/uv run aiadvent-build-index \
+  /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject
+```
+
+For a fast deterministic smoke build that does not require Ollama:
+
+```bash
+MCP_INDEX_OUTPUT_DIR=/tmp/aiadvent-index-smoke \
+  .venv/bin/uv run aiadvent-build-index .. --fake-embedder
+```
+
+Production artifacts are written to `output/document-index/`:
+
+```text
+aiadvent-index.sqlite3
+chunking-comparison.md
+index-manifest.json
+chunks-preview.jsonl
+```
+
+The report compares chunk-size distributions, overlap volume, section counts, Recall@3, MRR and top-1 source accuracy over the tracked AIAdvent evaluation questions. The fake embedder exists only for automated tests; the accepted Day 21 result must use Ollama.
 
 ## Tool routing
 
@@ -83,6 +139,10 @@ documents__render_report
 workspace__save_markdown
 workspace__read_file
 workspace__verify_file
+indexing__build_index
+indexing__get_index_summary
+indexing__inspect_chunks
+indexing__list_index_sources
 ```
 
 For example, a model call to `documents__compare` is routed to native tool `compare` at `http://127.0.0.1:8001/mcp`.
@@ -91,7 +151,7 @@ The router uses a discovered route table rather than parsing the name during exe
 
 ## Full usage example
 
-1. Start all three MCP servers.
+1. Start all four MCP servers.
 2. Run the `AIAdventMac` scheme.
 3. Enter an OpenAI API key.
 4. Keep `Use MCP orchestration` enabled.
@@ -173,6 +233,11 @@ cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
 The tests cover:
 
 - exact independent tool sets;
+- document loading for supported types and generated-directory exclusions;
+- fixed overlap and structure-aware Markdown/Swift/Python chunking;
+- stable chunk IDs and required metadata;
+- SQLite Float32 embedding round-trip and failed-run isolation;
+- complete dual-strategy pipeline, evaluation metrics and artifacts;
 - Wikipedia response parsing and errors;
 - summaries, comparisons, and Markdown rendering;
 - the complete cross-server data flow;
@@ -192,6 +257,29 @@ DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
 
 It verifies qualified naming, duplicate native tool names across servers, owner routing, unknown-tool rejection, duplicate server IDs, and disconnecting every client.
 
+Verify that the Swift macOS models decode the generated Python manifest:
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
+  xcrun swiftc \
+  AIAdvent/Mac/DocumentIndexModels.swift \
+  MCPServer/tests/DocumentIndexDecodeSmoke.swift \
+  -o /tmp/aiadvent-index-decode-smoke
+/tmp/aiadvent-index-decode-smoke \
+  MCPServer/output/document-index/index-manifest.json
+```
+
+Verify persistence of every macOS Document Index setting:
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
+  xcrun swiftc \
+  AIAdvent/Mac/DocumentIndexSettingsStore.swift \
+  MCPServer/tests/DocumentIndexSettingsSmoke.swift \
+  -o /tmp/aiadvent-index-settings-smoke
+/tmp/aiadvent-index-settings-smoke
+```
+
 For protocol-level inspection:
 
 ```bash
@@ -200,10 +288,10 @@ npx -y @modelcontextprotocol/inspector
 
 Connect with `Streamable HTTP` to each endpoint separately and verify its native tool set.
 
-With all three servers running, execute the reproducible real-HTTP long flow:
+With all four servers running and a completed document index, execute the reproducible real-HTTP flow:
 
 ```bash
 .venv/bin/python scripts/smoke_multi_server.py
 ```
 
-It performs six ordered tool calls across all three endpoints, verifies the saved report by SHA-256, prints the flow, and removes the smoke-test file.
+It verifies all four tool catalogs, performs the research/report/storage flow, reads the latest index summary and structural chunk previews, verifies the saved report by SHA-256, and removes the smoke-test file.

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AIAdventDesktopView: View {
 	@StateObject private var viewModel: AIAdventRequestViewModel
+	@Environment(\.openWindow) private var openWindow
 	@FocusState private var isComposerFocused: Bool
 	@State private var scrollTask: Task<Void, Never>?
 	@State private var isMemoryPresented = false
@@ -30,6 +31,12 @@ struct AIAdventDesktopView: View {
 					isMemoryPresented = true
 				} label: {
 					Label("Memory", systemImage: "brain")
+				}
+
+				Button {
+					openWindow(id: "document-index")
+				} label: {
+					Label("Document Index", systemImage: "doc.text.magnifyingglass")
 				}
 			}
 		}
@@ -90,6 +97,9 @@ private extension AIAdventDesktopView {
 				Text("workspace · :8002")
 					.font(.caption.monospaced())
 					.foregroundStyle(.secondary)
+				Text("indexing · :8003")
+					.font(.caption.monospaced())
+					.foregroundStyle(.secondary)
 
 				Text("The model selects tools; the client routes each call to its owning server.")
 					.font(.caption)
@@ -133,6 +143,12 @@ private extension AIAdventDesktopView {
 					Button("Open Memory") {
 						isMemoryPresented = true
 					}
+			}
+
+			Section("Document Index") {
+				Button("Build or inspect index") {
+					openWindow(id: "document-index")
+				}
 			}
 
 			Section("Usage") {

@@ -11,6 +11,7 @@ requires-python = ">=3.11"
 dependencies = [
     "httpx>=0.28,<1",
     "mcp[cli]>=1.27,<2",
+    "pypdf>=5,<7",
     "uvicorn>=0.34,<1",
 ]
 
@@ -18,6 +19,8 @@ dependencies = [
 aiadvent-research-mcp = "research_mcp_server.server:main"
 aiadvent-documents-mcp = "documents_mcp_server.server:main"
 aiadvent-workspace-mcp = "workspace_mcp_server.server:main"
+aiadvent-indexing-mcp = "indexing_mcp_server.server:main"
+aiadvent-build-index = "indexing_mcp_server.cli:main"
 
 [project.optional-dependencies]
 dev = [
@@ -30,6 +33,7 @@ packages = [
     "src/research_mcp_server",
     "src/documents_mcp_server",
     "src/workspace_mcp_server",
+    "src/indexing_mcp_server",
 ]
 
 [tool.pytest.ini_options]
