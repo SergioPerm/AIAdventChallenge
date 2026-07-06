@@ -26,6 +26,7 @@ final class MainCoordinator: Coordinator {
 		let memoryRepository = MemoryRepository(store: store)
 		let profileRepository = ProfileRepository(store: store)
 		let taskStateRepository = TaskStateRepository(store: store)
+		let conversationTaskMemoryRepository = ConversationTaskMemoryRepository(store: store)
 		let invariantRepository = InvariantRepository(store: store)
 		let agent = Agent(
 			networkClient: networkClient,
@@ -33,6 +34,7 @@ final class MainCoordinator: Coordinator {
 			memoryRepository: memoryRepository,
 			profileRepository: profileRepository,
 			taskStateRepository: taskStateRepository,
+			conversationTaskMemoryRepository: conversationTaskMemoryRepository,
 			invariantRepository: invariantRepository
 		)
 		let viewModel = AIAdventRequestViewModel(agent: agent)

@@ -249,6 +249,18 @@ extension StockPersistentStore: PersistentStore {
 					"title",
 				])
 			}
+			migrator.registerMigration("createConversationTaskMemory") { db in
+				try db.create(table: "conversation_task_memory", ifNotExists: true) { table in
+					table.column("branchID", .text).primaryKey()
+					table.column("goal", .text).notNull()
+					table.column("clarificationsJSON", .text).notNull()
+					table.column("constraintsJSON", .text).notNull()
+					table.column("termsJSON", .text).notNull()
+					table.column("revision", .integer).notNull()
+					table.column("createdAt", .double).notNull()
+					table.column("updatedAt", .double).notNull()
+				}
+			}
 			try migrator.migrate(pool)
 		} catch {
 			assertionFailure("DB migrate error: \(error)")

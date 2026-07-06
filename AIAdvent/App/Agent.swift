@@ -26,6 +26,7 @@ final class Agent: ObservableObject {
 	@Published private(set) var mcpExecutionTrace: [MCPToolExecutionEvent] = []
 	@Published private(set) var lastRetrieval: RAGSearchResponse?
 	@Published private(set) var lastGroundedAnswer: GroundedRAGAnswer?
+	@Published private(set) var conversationTaskMemory: ConversationTaskMemory?
 	@Published private(set) var isLoading = false
 	@Published private(set) var errorText: String?
 
@@ -35,11 +36,13 @@ final class Agent: ObservableObject {
 	private let memoryRepository: MemoryRepository
 	private let profileRepository: ProfileRepository
 	private let taskStateRepository: TaskStateRepository
+	private let conversationTaskMemoryRepository: ConversationTaskMemoryRepository
 	private let invariantRepository: InvariantRepository
 	private let mcpToolService: (any MCPToolServicing)?
 	private let ragRetrievalService: (any RAGRetrievalServicing)?
 	private let ragQueryRewriter: RAGQueryRewriter
 	private let groundedRAGAnswerGenerator: GroundedRAGAnswerGenerator
+	private let conversationTaskMemoryUpdater: ConversationTaskMemoryUpdater
 	private let promptBuilder: PromptBuilder
 	private var usageMetrics: [ChatUsageMetrics] = []
 
@@ -49,6 +52,7 @@ final class Agent: ObservableObject {
 		memoryRepository: MemoryRepository,
 		profileRepository: ProfileRepository,
 		taskStateRepository: TaskStateRepository,
+		conversationTaskMemoryRepository: ConversationTaskMemoryRepository,
 		invariantRepository: InvariantRepository,
 		mcpToolService: (any MCPToolServicing)? = nil,
 		ragRetrievalService: (any RAGRetrievalServicing)? = nil
@@ -58,11 +62,13 @@ final class Agent: ObservableObject {
 		self.memoryRepository = memoryRepository
 		self.profileRepository = profileRepository
 		self.taskStateRepository = taskStateRepository
+		self.conversationTaskMemoryRepository = conversationTaskMemoryRepository
 		self.invariantRepository = invariantRepository
 		self.mcpToolService = mcpToolService
 		self.ragRetrievalService = ragRetrievalService
 		self.ragQueryRewriter = RAGQueryRewriter(networkClient: networkClient)
 		self.groundedRAGAnswerGenerator = GroundedRAGAnswerGenerator(networkClient: networkClient)
+		self.conversationTaskMemoryUpdater = ConversationTaskMemoryUpdater(networkClient: networkClient)
 		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
 
@@ -77,6 +83,7 @@ final class Agent: ObservableObject {
 			usageSummary = ChatUsageSummary(metrics: usageMetrics)
 			try reloadProfiles()
 			try reloadTaskState()
+			try reloadConversationTaskMemory()
 			try reloadInvariants()
 			try reloadMemory()
 		} catch {
@@ -132,17 +139,30 @@ final class Agent: ObservableObject {
 			let requestText = try prepareTaskCommandForModelIfNeeded(taskCommand) ?? trimmedText
 			try saveLongTermMemoryDirectiveIfNeeded(from: requestText)
 			try reloadMemory()
-			var rewriteUsage: OpenAIResponse.Usage?
+			var preparationUsage: OpenAIResponse.Usage?
 			let retrievalQuery: String
-			if ragMode.usesQueryRewrite {
+			if ragMode.usesConversationTaskMemory {
+				let update = try await conversationTaskMemoryUpdater.update(
+					latestUserMessage: requestText,
+					conversationContext: makeConversationContext(),
+					previous: conversationTaskMemory,
+					branchID: activeBranchID,
+					apiKey: key,
+					model: model
+				)
+				try conversationTaskMemoryRepository.save(update.memory)
+				conversationTaskMemory = update.memory
+				retrievalQuery = update.searchQuery
+				preparationUsage = update.usage
+			} else if ragMode.usesQueryRewrite {
 				let rewrite = try await ragQueryRewriter.rewrite(
 					question: requestText,
-					conversationContext: makeRewriteConversationContext(),
+					conversationContext: makeConversationContext(),
 					apiKey: key,
 					model: model
 				)
 				retrievalQuery = rewrite.query
-				rewriteUsage = rewrite.usage
+				preparationUsage = rewrite.usage
 			} else {
 				retrievalQuery = requestText
 			}
@@ -165,11 +185,24 @@ final class Agent: ObservableObject {
 				retrieval = nil
 			}
 			if ragMode.requiresGroundedAnswer, let retrieval {
-				lastPromptPreview = retrieval.promptBlock
+				lastPromptPreview = [
+					ragMode.usesConversationTaskMemory
+						? conversationTaskMemory?.promptText ?? ""
+						: "",
+					retrieval.promptBlock,
+				]
+				.filter { !$0.isEmpty }
+				.joined(separator: "\n\n")
 				let grounded = try await groundedRAGAnswerGenerator.generate(
 					question: requestText,
 					retrieval: retrieval,
 					similarityThreshold: ragSimilarityThreshold,
+					conversationContext: ragMode.usesConversationTaskMemory
+						? makeConversationContext(limit: 8)
+						: "",
+					taskMemory: ragMode.usesConversationTaskMemory
+						? conversationTaskMemory
+						: nil,
 					apiKey: key,
 					model: model
 				)
@@ -184,7 +217,7 @@ final class Agent: ObservableObject {
 				appendAndSave(
 					ChatUsageMetrics(
 						model: model,
-						usage: mergedUsage(rewriteUsage, grounded.usage)
+						usage: mergedUsage(preparationUsage, grounded.usage)
 					)
 				)
 				return
@@ -210,7 +243,7 @@ final class Agent: ObservableObject {
 
 			let metrics = ChatUsageMetrics(
 				model: model,
-				usage: mergedUsage(rewriteUsage, result.usage)
+				usage: mergedUsage(preparationUsage, result.usage)
 			)
 			appendAndSave(metrics)
 		} catch {
@@ -365,11 +398,16 @@ final class Agent: ObservableObject {
 		return current.adding(next)
 	}
 
-	private func makeRewriteConversationContext() -> String {
+	private func makeConversationContext(limit: Int = 6) -> String {
 		messages
 			.dropLast()
-			.suffix(4)
-			.map { "\($0.role.rawValue): \($0.text)" }
+			.suffix(limit)
+			.map { message in
+				let text = message.text.count <= 1_200
+					? message.text
+					: String(message.text.prefix(1_200))
+				return "\(message.role.rawValue): \(text)"
+			}
 			.joined(separator: "\n")
 	}
 
@@ -378,6 +416,7 @@ final class Agent: ObservableObject {
 			try memoryRepository.reset(layer: .shortTerm, branchID: activeBranchID)
 			try memoryRepository.reset(layer: .working, branchID: activeBranchID)
 			try taskStateRepository.deleteAll()
+			try conversationTaskMemoryRepository.deleteAll()
 			try historyRepository.deleteAll()
 			try historyRepository.ensureMainBranch()
 			messages = []
@@ -387,6 +426,7 @@ final class Agent: ObservableObject {
 			shortTermMemory = []
 			workingMemory = []
 			taskState = nil
+			conversationTaskMemory = nil
 			branches = [.main]
 			activeBranchID = ChatBranch.mainID
 			checkpointMessageID = nil
@@ -409,6 +449,7 @@ final class Agent: ObservableObject {
 
 		do {
 			messages = try historyRepository.fetchMessages(branchID: branchID)
+			try reloadConversationTaskMemory()
 			try reloadMemory()
 		} catch {
 			errorText = error.localizedDescription
@@ -427,6 +468,16 @@ final class Agent: ObservableObject {
 			Task {
 				await mcpToolService.disconnect()
 			}
+		}
+	}
+
+	func resetConversationTaskMemory() {
+		do {
+			try conversationTaskMemoryRepository.delete(branchID: activeBranchID)
+			conversationTaskMemory = nil
+			errorText = nil
+		} catch {
+			errorText = error.localizedDescription
 		}
 	}
 
@@ -813,6 +864,8 @@ final class Agent: ObservableObject {
 				from: activeBranchID,
 				through: checkpointMessageID
 			)
+			try conversationTaskMemoryRepository.copy(from: activeBranchID, to: branchA.id)
+			try conversationTaskMemoryRepository.copy(from: activeBranchID, to: branchB.id)
 			branches = try historyRepository.fetchBranches()
 			setActiveBranch(branchA.id)
 		} catch {
@@ -1160,6 +1213,10 @@ final class Agent: ObservableObject {
 
 	private func reloadTaskState() throws {
 		taskState = try taskStateRepository.fetchLatestTaskState()
+	}
+
+	private func reloadConversationTaskMemory() throws {
+		conversationTaskMemory = try conversationTaskMemoryRepository.fetch(branchID: activeBranchID)
 	}
 
 	private func reloadInvariants() throws {

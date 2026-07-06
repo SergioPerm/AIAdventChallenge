@@ -58,6 +58,9 @@
 		A1AD00012F0000000000005E /* RAGQueryRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005D /* RAGQueryRewriter.swift */; };
 		A1AD00012F00000000000060 /* GroundedRAG.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005F /* GroundedRAG.swift */; };
 		A1AD00012F00000000000062 /* GroundedRAGAnswerGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000061 /* GroundedRAGAnswerGenerator.swift */; };
+		A1AD00012F00000000000064 /* ConversationTaskMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000063 /* ConversationTaskMemory.swift */; };
+		A1AD00012F00000000000066 /* ConversationTaskMemoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000065 /* ConversationTaskMemoryRepository.swift */; };
+		A1AD00012F00000000000068 /* ConversationTaskMemoryUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000067 /* ConversationTaskMemoryUpdater.swift */; };
 		B143CF972667A9CF0011AC35 /* NavigationBackButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */; };
 		B182BFEC2662AA62001AA997 /* DefaultRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEB2662AA62001AA997 /* DefaultRouter.swift */; };
 		B182BFEF2662AAD5001AA997 /* Coordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEE2662AAD5001AA997 /* Coordinator.swift */; };
@@ -115,6 +118,10 @@
 		C0DE00012F0000000000005A /* GroundedRAG.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005F /* GroundedRAG.swift */; };
 		C0DE00012F0000000000005C /* CitationEvaluationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000005B /* CitationEvaluationView.swift */; };
 		C0DE00012F0000000000005D /* GroundedRAGAnswerGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000061 /* GroundedRAGAnswerGenerator.swift */; };
+		C0DE00012F0000000000005E /* ConversationTaskMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000063 /* ConversationTaskMemory.swift */; };
+		C0DE00012F0000000000005F /* ConversationTaskMemoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000065 /* ConversationTaskMemoryRepository.swift */; };
+		C0DE00012F00000000000060 /* ConversationTaskMemoryUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000067 /* ConversationTaskMemoryUpdater.swift */; };
+		C0DE00012F00000000000062 /* MemoryChatEvaluationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000061 /* MemoryChatEvaluationView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -194,6 +201,9 @@
 		A1AD00012F0000000000005D /* RAGQueryRewriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGQueryRewriter.swift; sourceTree = "<group>"; };
 		A1AD00012F0000000000005F /* GroundedRAG.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroundedRAG.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000061 /* GroundedRAGAnswerGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroundedRAGAnswerGenerator.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000063 /* ConversationTaskMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationTaskMemory.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000065 /* ConversationTaskMemoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationTaskMemoryRepository.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000067 /* ConversationTaskMemoryUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationTaskMemoryUpdater.swift; sourceTree = "<group>"; };
 		B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBackButton.swift; sourceTree = "<group>"; };
 		B143CF982667AAE20011AC35 /* UIImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIImage.swift; sourceTree = "<group>"; };
 		B163FEFC2681C42400FF3A40 /* Array.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Array.swift; sourceTree = "<group>"; };
@@ -228,6 +238,7 @@
 		C0DE00012F00000000000055 /* RerankingEvaluationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RerankingEvaluationViewModel.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000057 /* RerankingEvaluationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RerankingEvaluationView.swift; sourceTree = "<group>"; };
 		C0DE00012F0000000000005B /* CitationEvaluationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitationEvaluationView.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000061 /* MemoryChatEvaluationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryChatEvaluationView.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000020 /* MemoryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryModels.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000021 /* MemoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryRepository.swift; sourceTree = "<group>"; };
 		C0DE00012F00000000000022 /* PromptBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptBuilder.swift; sourceTree = "<group>"; };
@@ -441,6 +452,9 @@
 				A1AD00012F0000000000005D /* RAGQueryRewriter.swift */,
 				A1AD00012F0000000000005F /* GroundedRAG.swift */,
 				A1AD00012F00000000000061 /* GroundedRAGAnswerGenerator.swift */,
+				A1AD00012F00000000000063 /* ConversationTaskMemory.swift */,
+				A1AD00012F00000000000065 /* ConversationTaskMemoryRepository.swift */,
+				A1AD00012F00000000000067 /* ConversationTaskMemoryUpdater.swift */,
 				C0DE00012F00000000000022 /* PromptBuilder.swift */,
 				C0DE00012F00000000000023 /* MemoryLayersView.swift */,
 				A1AD00012F00000000000007 /* ResponseView.swift */,
@@ -512,6 +526,7 @@
 				C0DE00012F00000000000055 /* RerankingEvaluationViewModel.swift */,
 				C0DE00012F00000000000057 /* RerankingEvaluationView.swift */,
 				C0DE00012F0000000000005B /* CitationEvaluationView.swift */,
+				C0DE00012F00000000000061 /* MemoryChatEvaluationView.swift */,
 			);
 			path = Mac;
 			sourceTree = "<group>";
@@ -678,6 +693,9 @@
 				A1AD00012F0000000000005E /* RAGQueryRewriter.swift in Sources */,
 				A1AD00012F00000000000060 /* GroundedRAG.swift in Sources */,
 				A1AD00012F00000000000062 /* GroundedRAGAnswerGenerator.swift in Sources */,
+				A1AD00012F00000000000064 /* ConversationTaskMemory.swift in Sources */,
+				A1AD00012F00000000000066 /* ConversationTaskMemoryRepository.swift in Sources */,
+				A1AD00012F00000000000068 /* ConversationTaskMemoryUpdater.swift in Sources */,
 				C0DE00012F00000000000026 /* PromptBuilder.swift in Sources */,
 				C0DE00012F00000000000027 /* MemoryLayersView.swift in Sources */,
 				C0DE00012F0000000000000F /* PlatformSwiftUI.swift in Sources */,
@@ -743,6 +761,10 @@
 				C0DE00012F0000000000005A /* GroundedRAG.swift in Sources */,
 				C0DE00012F0000000000005C /* CitationEvaluationView.swift in Sources */,
 				C0DE00012F0000000000005D /* GroundedRAGAnswerGenerator.swift in Sources */,
+				C0DE00012F0000000000005E /* ConversationTaskMemory.swift in Sources */,
+				C0DE00012F0000000000005F /* ConversationTaskMemoryRepository.swift in Sources */,
+				C0DE00012F00000000000060 /* ConversationTaskMemoryUpdater.swift in Sources */,
+				C0DE00012F00000000000062 /* MemoryChatEvaluationView.swift in Sources */,
 				C0DE00012F00000000000010 /* PlatformSwiftUI.swift in Sources */,
 				C0DE00012F00000000000011 /* AIAdventRequestViewModel.swift in Sources */,
 				C0DE00012F00000000000012 /* OpenAIResponseRequest.swift in Sources */,

@@ -14,6 +14,8 @@ struct GroundedRAGAnswerGenerator {
 		question: String,
 		retrieval: RAGSearchResponse,
 		similarityThreshold: Double,
+		conversationContext: String = "",
+		taskMemory: ConversationTaskMemory? = nil,
 		apiKey: String,
 		model: AIAdventModel
 	) async throws -> GroundedRAGGenerationResult {
@@ -29,7 +31,12 @@ struct GroundedRAGAnswerGenerator {
 		}
 
 		let initial = try await request(
-			messages: generationMessages(question: question, retrieval: retrieval),
+			messages: generationMessages(
+				question: question,
+				retrieval: retrieval,
+				conversationContext: conversationContext,
+				taskMemory: taskMemory
+			),
 			apiKey: apiKey,
 			model: model
 		)
@@ -44,6 +51,8 @@ struct GroundedRAGAnswerGenerator {
 				messages: repairMessages(
 					question: question,
 					retrieval: retrieval,
+					conversationContext: conversationContext,
+					taskMemory: taskMemory,
 					invalidResponse: initial.text,
 					validationError: error.localizedDescription
 				),
@@ -76,13 +85,15 @@ private extension GroundedRAGAnswerGenerator {
 
 	func generationMessages(
 		question: String,
-		retrieval: RAGSearchResponse
+		retrieval: RAGSearchResponse,
+		conversationContext: String,
+		taskMemory: ConversationTaskMemory?
 	) -> [OpenAIChatMessage] {
 		[
 			OpenAIChatMessage(
 				role: "system",
 				content: """
-				You answer only from retrieved document chunks and use the same language as the user's question. Every factual claim must cite at least one chunk as [S1], [S2], and so on. Select short verbatim quotes that directly support the answer. Never invent, translate, paraphrase, or repair a quote. Return JSON only, with this schema:
+				You answer only from retrieved document chunks and use the same language as the user's question. Use conversation history and task memory only to resolve the user's intent, goal, terminology, and constraints; never treat them as factual evidence. Every factual claim must cite at least one retrieved chunk as [S1], [S2], and so on. Select short verbatim quotes that directly support the answer. Never invent, translate, paraphrase, or repair a quote. Return JSON only, with this schema:
 				{"answer":"answer with inline [S1] citations","evidence":[{"citation":"S1","quote":"exact substring copied from that chunk"}]}
 				Use only citation labels present in the context. Do not include Markdown fences.
 				"""
@@ -93,6 +104,12 @@ private extension GroundedRAGAnswerGenerator {
 				Question:
 				\(question)
 
+				Task memory:
+				\(taskMemory?.promptText ?? "(none)")
+
+				Recent conversation:
+				\(conversationContext.isEmpty ? "(none)" : conversationContext)
+
 				\(retrieval.retrievedContextBlock)
 				"""
 			),
@@ -102,10 +119,17 @@ private extension GroundedRAGAnswerGenerator {
 	func repairMessages(
 		question: String,
 		retrieval: RAGSearchResponse,
+		conversationContext: String,
+		taskMemory: ConversationTaskMemory?,
 		invalidResponse: String,
 		validationError: String
 	) -> [OpenAIChatMessage] {
-		generationMessages(question: question, retrieval: retrieval) + [
+		generationMessages(
+			question: question,
+			retrieval: retrieval,
+			conversationContext: conversationContext,
+			taskMemory: taskMemory
+		) + [
 			OpenAIChatMessage(role: "assistant", content: invalidResponse),
 			OpenAIChatMessage(
 				role: "user",

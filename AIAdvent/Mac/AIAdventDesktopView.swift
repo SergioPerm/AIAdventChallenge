@@ -123,7 +123,9 @@ private extension AIAdventDesktopView {
 					.disabled(viewModel.isLoading)
 
 					Text(
-						viewModel.ragMode.requiresGroundedAnswer
+						viewModel.ragMode.usesConversationTaskMemory
+							? "Each turn updates the saved goal, clarifications, constraints, and terms before grounded retrieval."
+							: viewModel.ragMode.requiresGroundedAnswer
 							? "Every answer is validated against exact quotes and chunk metadata; weak context returns Не знаю."
 							: viewModel.ragMode.usesEnhancedRetrieval
 								? "OpenAI rewrites the query; Ollama retrieves candidates; threshold and heuristic reranking select the final context."
@@ -143,6 +145,10 @@ private extension AIAdventDesktopView {
 
 				Button("Open citation check") {
 					openWindow(id: "citation-evaluation")
+				}
+
+				Button("Open memory chat check") {
+					openWindow(id: "memory-chat-evaluation")
 				}
 			}
 
@@ -272,6 +278,30 @@ private extension AIAdventDesktopView {
 							Text("\(citation.label) · \(citation.chunkID)")
 								.font(.caption2.monospaced())
 						}
+					}
+				}
+			}
+
+			if let memory = viewModel.conversationTaskMemory {
+				Section("Task Memory") {
+					LabeledContent("Revision", value: String(memory.revision))
+					VStack(alignment: .leading, spacing: 3) {
+						Text("Goal").font(.caption.weight(.semibold))
+						Text(memory.goal).font(.caption).textSelection(.enabled)
+					}
+					DisclosureGroup("Clarifications: \(memory.clarifications.count)") {
+						ForEach(memory.clarifications, id: \.self) { Text("• \($0)").font(.caption) }
+					}
+					DisclosureGroup("Constraints: \(memory.constraints.count)") {
+						ForEach(memory.constraints, id: \.self) { Text("• \($0)").font(.caption) }
+					}
+					DisclosureGroup("Terms: \(memory.terms.count)") {
+						ForEach(memory.terms) { term in
+							Text("\(term.term) = \(term.meaning)").font(.caption)
+						}
+					}
+					Button("Reset task memory", role: .destructive) {
+						viewModel.resetConversationTaskMemory()
 					}
 				}
 			}

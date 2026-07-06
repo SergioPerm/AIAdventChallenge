@@ -1,182 +1,160 @@
 # Handoff context
 
-Актуально на 5 июля 2026 года, timezone Asia/Nicosia.
+Актуально на 6 июля 2026 года, timezone Asia/Nicosia.
 
 ## Репозиторий
 
 ```text
 Workspace: /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject
-Branch: task/day24
-Base commit: 7ae8450 Day 23 done
+Branch: task/day25
+Base commit: 54a5df0 Day 24 done
 ```
 
-Изменения Дня 24 пока находятся в рабочем дереве. Не откатывать пользовательские изменения и предыдущие задания.
+Изменения Дня 25 находятся в рабочем дереве и пока не закоммичены.
 
-## Текущая задача
+## Задача
 
-День 24: обязательные источники и дословные цитаты в RAG-ответе, проверка на 10 вопросах и ответ «не знаю» при слабом контексте.
+День 25: production-like мини-чат, который сохраняет историю, выполняет RAG на каждом ходе, всегда выводит источники и ведёт память задачи:
 
-Пользователь также ожидает:
+- цель диалога;
+- уточнения;
+- ограничения;
+- пользовательские термины.
 
-- новый README для ветки;
-- подробный сценарий скринкаста;
-- понятные действия в интерфейсе;
-- сохранение режимов Дней 22 и 23.
+Также нужны два длинных сценария по 10–15 сообщений, README, тест-кейсы и сценарий скринкаста.
 
-## Реализовано
+## Реализация
 
 ### Новый режим
 
-В `RAGMode` добавлен `Grounded RAG`.
+В `RAGMode` добавлен `Memory RAG Chat`.
 
-Он использует:
+Он включает:
 
 ```text
-переформулирование вопроса
+task memory update + standalone search query
 → enhanced retrieval
-→ candidate K 12
-→ threshold 0.40
-→ final top-K 4
-→ проверяемый ответ
+→ grounded answer
+→ verified sources and exact quotes
 ```
 
-Старые режимы `Without RAG`, `Basic RAG`, `Enhanced RAG` сохранены.
+Режимы Дней 22–24 сохранены.
 
-### Контракт ответа
+### Память задачи
 
 Файлы:
 
 ```text
-AIAdvent/App/GroundedRAG.swift
-AIAdvent/App/GroundedRAGAnswerGenerator.swift
+AIAdvent/App/ConversationTaskMemory.swift
+AIAdvent/App/ConversationTaskMemoryRepository.swift
+AIAdvent/App/ConversationTaskMemoryUpdater.swift
 ```
 
-Модель возвращает JSON с `answer` и `evidence`. Валидатор проверяет:
-
-- непустой ответ;
-- наличие inline-ссылок `[S1]`;
-- существование номера среди retrieval hits;
-- совпадение номеров ответа и evidence;
-- дословное присутствие quote в chunk text.
-
-Финальный список источников строится на стороне Swift из проверенных hits и содержит:
+Модель состояния:
 
 ```text
-source
-section
-chunk_id
-quote
+goal
+clarifications[]
+constraints[]
+terms[{term, meaning}]
+revision
+branchID
 ```
 
-При первой ошибке выполняется одна попытка исправления. После второй ошибки непроверенный ответ не показывается.
+Один OpenAI-вызов одновременно обновляет полный снимок памяти и возвращает самостоятельный `search_query`. При ошибке JSON выполняется одна попытка исправления, затем безопасный fallback сохраняет предыдущее состояние.
 
-### Режим «не знаю»
+Память хранится в SQLite-таблице `conversation_task_memory`. Добавлена миграция в `PersistentStore.swift`.
 
-До генерации вызывается `GroundedRAGValidator.hasSufficientContext`.
+### Интеграция Agent
 
-Если нет hit с `similarity_score >= threshold`, генерация ответа не вызывается и возвращается фиксированный русский текст с просьбой уточнить вопрос.
+Перед retrieval в режиме `Memory RAG Chat`:
 
-### Основной агент и интерфейс
+1. берутся последние сообщения текущей ветки;
+2. обновляется task memory;
+3. состояние сохраняется;
+4. `search_query` отправляется в Indexing MCP;
+5. `GroundedRAGAnswerGenerator` получает историю и task memory;
+6. факты всё равно разрешено брать только из retrieved chunks.
 
-`Agent` хранит `lastGroundedAnswer` и использует отдельный генератор только для `Grounded RAG`.
+История уже сохранялась в `chat_messages`; теперь она используется вместе с постоянным task state.
 
-В левой панели:
+`Clear` удаляет всю conversation task memory. `Reset task memory` удаляет только состояние активной ветки. При создании Branch A/B память копируется и затем меняется независимо.
 
-- `Grounded RAG` использует настройки enhanced retrieval;
-- добавлена кнопка `Open citation check`;
-- после ответа появляется `Grounding Check` со статусом `Validated` или `Не знаю`.
+### Интерфейс
 
-`Last Retrieval` по-прежнему появляется автоматически после запроса. Чтобы открыть его, нужно прокрутить вниз левую панель ниже `MCP`; отдельной кнопки нет.
+В `AIAdventDesktopView`:
 
-### Проверка 10 вопросов
+- доступен `Memory RAG Chat`;
+- добавлен раздел `Task Memory`;
+- видны revision, goal, clarifications, constraints и terms;
+- добавлена кнопка `Reset task memory`;
+- добавлена кнопка `Open memory chat check`.
+
+### Два длинных сценария
 
 Файл:
 
 ```text
-AIAdvent/Mac/CitationEvaluationView.swift
+AIAdvent/Mac/MemoryChatEvaluationView.swift
 ```
 
-Окно `Citation Verification` проверяет на существующих 10 вопросах:
+Окно `Memory RAG Scenarios` запускает два изолированных сценария по 10 сообщений:
 
-- source + section + chunk_id;
-- наличие quote;
-- точное присутствие quote в чанке;
-- inline citation;
-- смысловую поддержку ответа цитатами;
-- правильность относительно expectation;
-- expected source coverage.
+1. выбор fixed/structural chunking с терминами F/S;
+2. архитектура MCP с терминами «владелец»/«маршрут».
 
-После 10 вопросов выполняется отдельная отрицательная проверка с threshold `0.80`, которая должна вернуть «не знаю».
+На каждом из 20 ходов реально выполняются update memory, local retrieval и grounded answer. Метрики:
 
-Результат экспортируется в Markdown.
+- sources 20/20;
+- quotes 20/20;
+- revision 10/10 в каждом сценарии;
+- контрольные значения сохранены в финальной памяти;
+- отсутствие refusals.
+
+Проверка использует 40 OpenAI-вызовов и может идти несколько минут.
+
+### Детерминированный smoke
+
+Файл:
+
+```text
+MCPServer/tests/ConversationTaskMemorySmoke.swift
+```
+
+Он прогоняет два сценария × 10 обновлений без сети и на каждом ходе проверяет grounded response с источником и цитатой.
+
+Команда уже прошла:
+
+```text
+Conversation task memory: 2 scenarios × 10 turns passed
+```
 
 ### Документация
 
 ```text
 README.md
-CITATION_TEST_CASES.md
-CITATION_SCREENCAST.md
+MEMORY_RAG_TEST_CASES.md
+MEMORY_RAG_SCREENCAST.md
 ```
 
-Сценарий скринкаста написан по-русски. Английские слова оставлены только как точные названия элементов интерфейса, кода и полей задания.
+Сценарий содержит точные сообщения, контрольные точки и инструкции по открытию `Last Retrieval`, `Task Memory` и окна двух сценариев.
 
-## Проверки
+## Ещё проверить перед завершением
 
-Добавлен детерминированный smoke test:
-
-```text
-MCPServer/tests/GroundedRAGValidationSmoke.swift
-```
-
-Он проверяет:
-
-- корректный ответ;
-- метаданные источника;
-- точную цитату;
-- отклонение придуманной цитаты;
-- границы threshold;
-- текст «не знаю».
-
-Команда уже прошла:
-
-```bash
-DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
-  xcrun swiftc \
-  AIAdvent/App/RAGModels.swift \
-  AIAdvent/App/GroundedRAG.swift \
-  MCPServer/tests/GroundedRAGValidationSmoke.swift \
-  -o /tmp/aiadvent-grounded-rag-smoke
-/tmp/aiadvent-grounded-rag-smoke
-```
-
-Результат: `Grounded RAG validation smoke passed`.
-
-macOS build после добавления всех новых Swift-файлов также прошёл.
-
-Перед завершением нужно повторно выполнить полный набор:
-
-```bash
-cd MCPServer
-.venv/bin/uv run --extra dev pytest -q
-```
-
-```bash
-DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
-  xcodebuild -quiet \
-  -project AIAdvent.xcodeproj \
-  -scheme AIAdventMac \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  CODE_SIGNING_ALLOWED=NO build
-```
-
-Также проверить iOS build и `scripts/smoke_multi_server.py`.
+- macOS build после последних документационных и тестовых изменений;
+- iOS build;
+- 37 Python tests;
+- Grounded RAG smoke;
+- Conversation task memory smoke;
+- real multi-server smoke;
+- четыре процесса на портах 8000–8003;
+- `git diff --check`.
 
 ## Неочевидные детали
 
-- OpenAI используется для переформулирования, генерации структурированного ответа и смысловой оценки.
-- Ollama `embeddinggemma` используется только для локального поиска.
-- Строгая проверка применяется только к `Grounded RAG`, чтобы демонстрации Дней 22 и 23 не изменились.
-- В отрицательной проверке threshold `0.80` выбран специально для воспроизводимого отказа; обычное значение — `0.40`.
-- Проверка 10 вопросов делает несколько OpenAI-вызовов и может идти долго. Для скринкаста её следует выполнить заранее.
-- `MCPServer/output/` ignored by Git; локальный индекс не попадает в commit.
+- OpenAI используется для обновления памяти/поискового запроса и для ответа.
+- Ollama `embeddinggemma` используется для локального поиска.
+- История и task memory помогают понять намерение, но не являются factual evidence.
+- Источники и цитаты проходят валидатор Дня 24.
+- Длинные evaluation-сценарии изолированы и не записываются в основной чат или SQLite.
+- `MCPServer/output/` ignored by Git; локальный индекс не входит в commit.

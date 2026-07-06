@@ -54,6 +54,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published private(set) var mcpExecutionTrace: [MCPToolExecutionEvent] = []
 	@Published private(set) var lastRetrieval: RAGSearchResponse?
 	@Published private(set) var lastGroundedAnswer: GroundedRAGAnswer?
+	@Published private(set) var conversationTaskMemory: ConversationTaskMemory?
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
@@ -116,6 +117,10 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 	func setMCPEnabled(_ isEnabled: Bool) {
 		agent.setMCPEnabled(isEnabled)
+	}
+
+	func resetConversationTaskMemory() {
+		agent.resetConversationTaskMemory()
 	}
 
 	func saveAssistantPromptSettings(systemInstructions: String) {
@@ -298,6 +303,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 		agent.$lastGroundedAnswer
 			.assign(to: &$lastGroundedAnswer)
+
+		agent.$conversationTaskMemory
+			.assign(to: &$conversationTaskMemory)
 
 		agent.$isLoading
 			.assign(to: &$isLoading)

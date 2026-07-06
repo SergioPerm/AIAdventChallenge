@@ -57,6 +57,16 @@ struct AIAdventMacApp: App {
 		}
 		.defaultSize(width: 1_280, height: 880)
 		.windowResizability(.contentSize)
+
+		Window("Memory RAG Scenarios", id: "memory-chat-evaluation") {
+			if let viewModel = container.viewModel {
+				MemoryChatEvaluationView(agentViewModel: viewModel)
+			} else {
+				MacStartupErrorView(errorText: container.startupErrorText)
+			}
+		}
+		.defaultSize(width: 1_280, height: 900)
+		.windowResizability(.contentSize)
 	}
 }
 
@@ -82,6 +92,7 @@ private final class AIAdventMacContainer: ObservableObject {
 			let memoryRepository = MemoryRepository(store: store)
 			let profileRepository = ProfileRepository(store: store)
 			let taskStateRepository = TaskStateRepository(store: store)
+			let conversationTaskMemoryRepository = ConversationTaskMemoryRepository(store: store)
 			let invariantRepository = InvariantRepository(store: store)
 			let mcpToolService = try MultiMCPToolService(
 				configurations: [
@@ -116,6 +127,7 @@ private final class AIAdventMacContainer: ObservableObject {
 				memoryRepository: memoryRepository,
 				profileRepository: profileRepository,
 				taskStateRepository: taskStateRepository,
+				conversationTaskMemoryRepository: conversationTaskMemoryRepository,
 				invariantRepository: invariantRepository,
 				mcpToolService: mcpToolService,
 				ragRetrievalService: RAGRetrievalClient()
