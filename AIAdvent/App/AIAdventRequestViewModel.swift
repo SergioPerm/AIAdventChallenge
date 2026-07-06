@@ -53,6 +53,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published private(set) var isMCPEnabled: Bool = true
 	@Published private(set) var mcpExecutionTrace: [MCPToolExecutionEvent] = []
 	@Published private(set) var lastRetrieval: RAGSearchResponse?
+	@Published private(set) var lastGroundedAnswer: GroundedRAGAnswer?
 	@Published private(set) var isLoading: Bool = false
 	@Published private(set) var errorText: String?
 
@@ -294,6 +295,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 
 		agent.$lastRetrieval
 			.assign(to: &$lastRetrieval)
+
+		agent.$lastGroundedAnswer
+			.assign(to: &$lastGroundedAnswer)
 
 		agent.$isLoading
 			.assign(to: &$isLoading)

@@ -25,6 +25,7 @@ final class Agent: ObservableObject {
 	@Published private(set) var isMCPEnabled = true
 	@Published private(set) var mcpExecutionTrace: [MCPToolExecutionEvent] = []
 	@Published private(set) var lastRetrieval: RAGSearchResponse?
+	@Published private(set) var lastGroundedAnswer: GroundedRAGAnswer?
 	@Published private(set) var isLoading = false
 	@Published private(set) var errorText: String?
 
@@ -38,6 +39,7 @@ final class Agent: ObservableObject {
 	private let mcpToolService: (any MCPToolServicing)?
 	private let ragRetrievalService: (any RAGRetrievalServicing)?
 	private let ragQueryRewriter: RAGQueryRewriter
+	private let groundedRAGAnswerGenerator: GroundedRAGAnswerGenerator
 	private let promptBuilder: PromptBuilder
 	private var usageMetrics: [ChatUsageMetrics] = []
 
@@ -60,6 +62,7 @@ final class Agent: ObservableObject {
 		self.mcpToolService = mcpToolService
 		self.ragRetrievalService = ragRetrievalService
 		self.ragQueryRewriter = RAGQueryRewriter(networkClient: networkClient)
+		self.groundedRAGAnswerGenerator = GroundedRAGAnswerGenerator(networkClient: networkClient)
 		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
 
@@ -118,6 +121,7 @@ final class Agent: ObservableObject {
 
 		mcpExecutionTrace = []
 		lastRetrieval = nil
+		lastGroundedAnswer = nil
 		isLoading = true
 		defer {
 			isLoading = false
@@ -159,6 +163,31 @@ final class Agent: ObservableObject {
 				lastRetrieval = retrieval
 			} else {
 				retrieval = nil
+			}
+			if ragMode.requiresGroundedAnswer, let retrieval {
+				lastPromptPreview = retrieval.promptBlock
+				let grounded = try await groundedRAGAnswerGenerator.generate(
+					question: requestText,
+					retrieval: retrieval,
+					similarityThreshold: ragSimilarityThreshold,
+					apiKey: key,
+					model: model
+				)
+				lastGroundedAnswer = grounded.answer
+				let assistantMessage = ChatMessage(
+					role: .assistant,
+					text: grounded.answer.renderedText,
+					branchID: activeBranchID
+				)
+				appendAndSave(assistantMessage)
+				try saveAssistantOutputToTaskNotesIfNeeded(assistantMessage)
+				appendAndSave(
+					ChatUsageMetrics(
+						model: model,
+						usage: mergedUsage(rewriteUsage, grounded.usage)
+					)
+				)
+				return
 			}
 			let prompt = makeRequestMessages(
 				additionalUserMessage: taskCommand == nil ? nil : requestText,
@@ -362,6 +391,7 @@ final class Agent: ObservableObject {
 			activeBranchID = ChatBranch.mainID
 			checkpointMessageID = nil
 			lastRetrieval = nil
+			lastGroundedAnswer = nil
 			errorText = nil
 			try reloadMemory()
 		} catch {

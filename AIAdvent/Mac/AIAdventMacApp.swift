@@ -47,6 +47,16 @@ struct AIAdventMacApp: App {
 		}
 		.defaultSize(width: 1_240, height: 860)
 		.windowResizability(.contentSize)
+
+		Window("Citation Verification", id: "citation-evaluation") {
+			if let viewModel = container.viewModel {
+				CitationEvaluationView(agentViewModel: viewModel)
+			} else {
+				MacStartupErrorView(errorText: container.startupErrorText)
+			}
+		}
+		.defaultSize(width: 1_280, height: 880)
+		.windowResizability(.contentSize)
 	}
 }
 

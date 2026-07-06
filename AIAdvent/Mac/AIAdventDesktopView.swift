@@ -94,7 +94,7 @@ private extension AIAdventDesktopView {
 					.disabled(viewModel.isLoading)
 
 					Group {
-						if viewModel.ragMode == .enhancedRAG {
+						if viewModel.ragMode.usesEnhancedRetrieval {
 							Stepper(
 							value: $viewModel.ragCandidateK,
 							in: viewModel.ragTopK...50
@@ -123,9 +123,11 @@ private extension AIAdventDesktopView {
 					.disabled(viewModel.isLoading)
 
 					Text(
-						viewModel.ragMode == .enhancedRAG
-							? "OpenAI rewrites the query; Ollama retrieves candidates; threshold and heuristic reranking select the final context."
-							: "The original question is embedded locally and top cosine matches are sent to the LLM."
+						viewModel.ragMode.requiresGroundedAnswer
+							? "Every answer is validated against exact quotes and chunk metadata; weak context returns Не знаю."
+							: viewModel.ragMode.usesEnhancedRetrieval
+								? "OpenAI rewrites the query; Ollama retrieves candidates; threshold and heuristic reranking select the final context."
+								: "The original question is embedded locally and top cosine matches are sent to the LLM."
 					)
 						.font(.caption)
 						.foregroundStyle(.secondary)
@@ -137,6 +139,10 @@ private extension AIAdventDesktopView {
 
 				Button("Open reranking comparison") {
 					openWindow(id: "reranking-evaluation")
+				}
+
+				Button("Open citation check") {
+					openWindow(id: "citation-evaluation")
 				}
 			}
 
@@ -241,6 +247,30 @@ private extension AIAdventDesktopView {
 										.foregroundStyle(.secondary)
 								}
 							}
+						}
+					}
+				}
+			}
+
+			if let grounded = viewModel.lastGroundedAnswer {
+				Section("Grounding Check") {
+					Label(
+						grounded.isRefusal ? "Не знаю" : "Validated",
+						systemImage: grounded.isRefusal
+							? "questionmark.circle.fill"
+							: "checkmark.shield.fill"
+					)
+					.foregroundStyle(grounded.isRefusal ? .orange : .green)
+					if grounded.isRefusal {
+						Text(grounded.refusalReason ?? "Weak context")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					} else {
+						Text("\(grounded.citations.count) exact quote(s) validated")
+							.font(.caption.monospacedDigit())
+						ForEach(grounded.citations) { citation in
+							Text("\(citation.label) · \(citation.chunkID)")
+								.font(.caption2.monospaced())
 						}
 					}
 				}

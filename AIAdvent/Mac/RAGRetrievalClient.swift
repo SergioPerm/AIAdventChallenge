@@ -22,9 +22,9 @@ actor RAGRetrievalClient: RAGRetrievalServicing {
 			withJSONObject: [
 				"question": retrievalQuery,
 				"original_question": originalQuestion,
-				"retrieval_mode": mode == .enhancedRAG ? "enhanced" : "basic",
+				"retrieval_mode": mode.usesEnhancedRetrieval ? "enhanced" : "basic",
 				"strategy": strategy.rawValue,
-				"candidate_k": mode == .enhancedRAG ? normalizedCandidateK : normalizedTopK,
+				"candidate_k": mode.usesEnhancedRetrieval ? normalizedCandidateK : normalizedTopK,
 				"top_k": normalizedTopK,
 				"similarity_threshold": similarityThreshold,
 			],

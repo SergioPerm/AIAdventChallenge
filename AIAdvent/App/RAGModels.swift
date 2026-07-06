@@ -4,6 +4,7 @@ enum RAGMode: String, CaseIterable, Codable, Identifiable, Sendable {
 	case withoutRAG = "without_rag"
 	case withRAG = "with_rag"
 	case enhancedRAG = "enhanced_rag"
+	case groundedRAG = "grounded_rag"
 
 	var id: String { rawValue }
 
@@ -15,6 +16,8 @@ enum RAGMode: String, CaseIterable, Codable, Identifiable, Sendable {
 				return "Basic RAG"
 			case .enhancedRAG:
 				return "Enhanced RAG"
+			case .groundedRAG:
+				return "Grounded RAG"
 		}
 	}
 
@@ -23,7 +26,15 @@ enum RAGMode: String, CaseIterable, Codable, Identifiable, Sendable {
 	}
 
 	var usesQueryRewrite: Bool {
-		self == .enhancedRAG
+		self == .enhancedRAG || self == .groundedRAG
+	}
+
+	var usesEnhancedRetrieval: Bool {
+		self == .enhancedRAG || self == .groundedRAG
+	}
+
+	var requiresGroundedAnswer: Bool {
+		self == .groundedRAG
 	}
 }
 
@@ -118,7 +129,7 @@ struct RAGSearchResponse: Codable, Equatable, Sendable {
 		case filteredOut = "filtered_out"
 	}
 
-	var promptBlock: String {
+	var retrievedContextBlock: String {
 		let context = hits.map { hit in
 			"""
 			[S\(hit.rank ?? hit.candidateRank)]
@@ -133,6 +144,16 @@ struct RAGSearchResponse: Codable, Equatable, Sendable {
 		}.joined(separator: "\n\n")
 
 		return """
+		[Retrieval query]
+		\(retrievalQuery)
+
+		[Retrieved context]
+		\(context.isEmpty ? "No chunks passed retrieval filtering." : context)
+		"""
+	}
+
+	var promptBlock: String {
+		"""
 		[RAG grounding rules]
 		Answer the user's question using only the retrieved context below.
 		Cite supporting chunks inline as [S1], [S2], and so on.
@@ -140,11 +161,7 @@ struct RAGSearchResponse: Codable, Equatable, Sendable {
 		If the context does not contain enough information, say so explicitly instead of guessing.
 		At the end, include a short Sources list with the cited source paths and sections.
 
-		[Retrieval query]
-		\(retrievalQuery)
-
-		[Retrieved context]
-		\(context.isEmpty ? "No chunks passed retrieval filtering." : context)
+		\(retrievedContextBlock)
 		"""
 	}
 }

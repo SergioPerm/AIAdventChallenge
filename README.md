@@ -1,212 +1,180 @@
-# AI Advent — Day 23: query rewrite, фильтрация и reranking
+# AI Advent — День 24: цитаты, источники и защита от выдуманных ответов
 
-Улучшенный RAG для macOS-агента AIAdvent.
-
-Day 23 добавляет второй retrieval-этап после cosine search:
+В День 24 режим RAG получил проверяемый формат ответа и обязательный отказ при слабом контексте.
 
 ```text
-вопрос → query rewrite → top-12 cosine candidates
-→ similarity threshold → heuristic reranker → top-4 context → LLM
+вопрос
+→ переформулирование для поиска
+→ поиск 12 фрагментов
+→ порог сходства 0,40
+→ повторная сортировка
+→ 4 итоговых фрагмента
+→ ответ с номерами источников
+→ проверка цитат
+→ готовый ответ или «не знаю»
 ```
 
-Day 21 отвечает за локальный индекс, Day 22 — за первый RAG-запрос, Day 23 — за качество и наблюдаемость retrieval.
+День 21 отвечает за локальный индекс, День 22 — за первый RAG-запрос, День 23 — за фильтрацию и повторную сортировку, День 24 — за доказуемость ответа.
 
-## Три режима агента
+## Режимы агента
 
-- **Without RAG** — вопрос сразу отправляется в OpenAI;
-- **Basic RAG** — исходный вопрос embedded через Ollama, затем используется cosine top-K из Day 22;
-- **Enhanced RAG** — OpenAI переписывает поисковый запрос, Ollama получает расширенный набор кандидатов, затем применяются threshold и heuristic reranking.
+- `Without RAG` — запрос сразу отправляется в OpenAI;
+- `Basic RAG` — четыре ближайших фрагмента без дополнительной фильтрации;
+- `Enhanced RAG` — переформулирование вопроса, расширенный поиск, порог и повторная сортировка;
+- `Grounded RAG` — поиск из Дня 23 плюс обязательная проверка источников и дословных цитат.
 
-Исходный вопрос никогда не заменяется rewritten query при генерации ответа. Rewrite используется только для document retrieval.
+Предыдущие режимы сохранены, поэтому задания Дней 22 и 23 по-прежнему можно показать отдельно.
 
-## Enhanced RAG pipeline
-
-```mermaid
-flowchart LR
-    Question["Original question"] --> Rewrite["OpenAI query rewrite"]
-    Rewrite --> Embed["Ollama embeddinggemma"]
-    Embed --> SQLite["SQLite cosine search"]
-    SQLite --> Candidates["Top-12 candidates"]
-    Candidates --> Threshold["Similarity ≥ 0.40"]
-    Threshold --> Reranker["Heuristic reranker"]
-    Reranker --> Diversity["Source diversity"]
-    Diversity --> Final["Top-4 chunks"]
-    Final --> Prompt["Original question + grounded context"]
-    Prompt --> LLM["OpenAI answer"]
-```
-
-### Query rewrite
-
-Отдельный OpenAI-запрос превращает текущий вопрос в один самостоятельный semantic-search query.
-
-Rewrite должен:
-
-- разрешать ссылки на предыдущий диалог;
-- сохранять filenames, type/function names и другие identifiers;
-- сохранять числа и названия продуктов;
-- не отвечать на вопрос;
-- возвращать только поисковую формулировку.
-
-Если rewrite не удался, Enhanced RAG показывает ошибку и не маскирует её Basic RAG fallback.
-
-### Candidate retrieval
-
-Indexing MCP создаёт embedding rewritten query той же моделью и dimension, что использовались при построении latest completed index.
-
-Настройки по умолчанию:
+## Формат проверенного ответа
 
 ```text
-strategy              fixed
-candidate_k           12
-similarity_threshold  0.40
-top_k                 4
+Ответ
+
+Факт, подтверждённый найденным фрагментом [S1].
+
+Источники
+
+- [S1] source — section, chunk_id
+
+Цитаты
+
+> [S1] Дословный фрагмент из найденного чанка.
 ```
 
-### Similarity filtering
+Для каждого использованного фрагмента приложение выводит:
 
-Кандидат проходит первый фильтр, только если:
+- путь к исходному файлу — `source`;
+- раздел документа — `section`;
+- устойчивый идентификатор фрагмента — `chunk_id`;
+- дословную цитату;
+- номер `[S1]`, связывающий утверждение, источник и цитату.
+
+## Почему одного указания в промпте недостаточно
+
+Модель может забыть список источников, изменить цитату или сослаться на несуществующий номер. Поэтому приложение не доверяет готовому тексту без проверки.
+
+Модель возвращает внутренний JSON:
+
+```json
+{
+  "answer": "Ответ с указанием [S1].",
+  "evidence": [
+    {
+      "citation": "S1",
+      "quote": "Точная подстрока найденного чанка"
+    }
+  ]
+}
+```
+
+После этого приложение проверяет:
+
+1. ответ не пустой;
+2. в ответе есть номера `[S1]`, `[S2]`;
+3. каждый номер существует среди итоговых результатов поиска;
+4. каждый номер присутствует и в ответе, и в списке доказательств;
+5. цитата дословно входит в текст соответствующего чанка;
+6. `source`, `section` и `chunk_id` берутся из результата поиска, а не из текста модели.
+
+При ошибке модель получает одну попытку исправить формат. Если повторная проверка не проходит, приложение не показывает непроверенный ответ.
+
+## Правило «не знаю»
+
+До генерации ответа приложение проверяет итоговые фрагменты:
 
 ```text
-cosine similarity >= similarity_threshold
+есть хотя бы один фрагмент
+и его similarity_score ≥ установленного порога
 ```
 
-Отфильтрованный chunk сохраняется в trace вместе с точной причиной:
+Если условие не выполнено, запрос на генерацию ответа не отправляется. Агент возвращает фиксированное сообщение:
+
+> Не знаю: в найденных фрагментах недостаточно релевантной информации. Уточните вопрос или укажите нужный файл или раздел.
+
+По умолчанию используется порог `0,40`. Для наглядной отрицательной проверки окно оценки использует отдельный порог `0,80` и вопрос, не относящийся к проекту.
+
+## Откуда берутся источники
+
+Indexing MCP возвращает для каждого найденного фрагмента:
 
 ```text
-similarity 0.3725 < threshold 0.4000
+rank
+similarity_score
+source
+section
+chunk_id
+text
 ```
 
-### Heuristic reranker
-
-Для прошедших threshold кандидатов рассчитываются:
-
-- `similarity_score` — cosine similarity;
-- `lexical_score` — доля значимых query tokens в chunk text;
-- `metadata_score` — совпадения в source, filename, title и section.
-
-Итог:
+`Grounded RAG` использует улучшенный поиск Дня 23:
 
 ```text
-rerank_score = 0.85 × cosine
-             + 0.10 × lexical coverage
-             + 0.05 × metadata coverage
+Candidates before: 12
+Top-K after: 4
+Similarity threshold: 0.40
 ```
 
-После сортировки сначала выбирается лучший chunk каждого source. Второй chunk одного файла добавляется только при нехватке уникальных sources.
+Список источников в финальном ответе строит Swift-клиент по проверенным результатам поиска. Модель не может самостоятельно подменить путь, раздел или идентификатор чанка.
 
-## Почему threshold равен 0.40
+## Проверка 10 вопросов
 
-Порог откалиброван на реальном индексе `embeddinggemma`, fixed strategy, 10 контрольных вопросах и 11 expected source paths.
+Кнопка `Open citation check` открывает окно `Citation Verification`.
 
-| Threshold | Expected sources | Среднее прошло threshold | Среднее final |
-|---:|---:|---:|---:|
-| 0.35 | 9/11 | 12.0 | 4.0 |
-| **0.40** | **9/11** | **11.4** | **4.0** |
-| 0.45 | 8/11 | 7.3 | 3.6 |
-| 0.50 | 3/11 | 2.2 | 2.0 |
+Для каждого из 10 контрольных вопросов выполняются:
 
-`0.40` — консервативный default: он отсекает слабые результаты, не ухудшая expected-source coverage относительно Basic RAG. Пользователь может менять threshold в UI.
+1. переформулирование вопроса;
+2. поиск, фильтрация и повторная сортировка;
+3. генерация ответа с доказательствами;
+4. локальная проверка источников и дословных цитат;
+5. отдельная смысловая проверка ответа только по цитатам;
+6. сравнение с ожидаемым ответом и ожидаемыми файлами.
 
-Это retrieval-only измерение без OpenAI rewrite. Полное сравнение с rewrite выполняется в приложении с API key пользователя.
+Окно показывает:
 
-## Indexing MCP
+- `Sources` — заполнены ли `source`, `section` и `chunk_id`;
+- `Quotes` — есть ли цитаты;
+- `Exact` — найдены ли цитаты дословно в чанках;
+- `Inline` — присутствуют ли номера источников в ответе;
+- `Supported` — подтверждается ли смысл ответа цитатами;
+- `Correct` — совпадает ли ответ с ожиданием;
+- `Expected sources` — использованы ли ожидаемые файлы;
+- `Refusals` — сколько обычных контрольных вопросов получили отказ.
 
-Tool `search_index` теперь поддерживает:
+После основных вопросов выполняется отдельная проверка слабого контекста. Итоги можно сохранить кнопкой `Export Markdown`.
 
-```text
-question
-original_question
-retrieval_mode: basic | enhanced
-strategy: fixed | structural
-candidate_k
-top_k
-similarity_threshold
-```
+Контрольный набор находится в [RAGEvaluationModels.swift](/Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/AIAdvent/Mac/RAGEvaluationModels.swift).
 
-Ответ содержит:
+## Интерфейс macOS
 
-- original и retrieval query;
-- количество candidates до фильтра;
-- количество прошедших threshold;
-- финальные hits;
-- filtered candidates;
-- cosine, lexical, metadata и final score;
-- причину удаления каждого chunk;
-- source, section, chunk ID и text.
+В левой панели:
 
-## macOS UI
+1. выбрать `Grounded RAG`;
+2. выбрать `Fixed-size`;
+3. установить `Candidates before: 12`;
+4. установить `Top-K after: 4`;
+5. установить `Similarity ≥ 0.40`.
 
-В секции `RAG` доступны:
+После отправки вопроса прокрутить левую панель вниз:
 
-- выбор трёх режимов;
-- chunk strategy;
-- `Candidates before`;
-- `Top-K after`;
-- `Similarity threshold`.
+- ниже раздела `MCP` появится `Last Retrieval`;
+- под ним появится `Grounding Check`;
+- `Validated` означает, что все показанные цитаты прошли проверку;
+- `Не знаю` означает, что контекст не прошёл порог либо ответ модели не прошёл повторную проверку.
 
-`Last Retrieval` показывает:
+У `Last Retrieval` нет отдельной кнопки: раздел появляется только после RAG-запроса.
 
-```text
-original question
-rewritten query
-12 candidates → 11 passed → 4 final
-```
+## Запуск
 
-Для каждого финального chunk видны cosine, lexical, metadata и final score. Disclosure `Filtered out` показывает удалённые кандидаты и причины.
-
-Настройки автоматически сохраняются в `UserDefaults`.
-
-## Сравнение режимов
-
-Day 22 comparison остаётся доступным:
-
-```text
-Without RAG vs Basic RAG
-```
-
-Новое окно `Reranking Evaluation` выполняет:
-
-```text
-Basic RAG vs Enhanced RAG
-```
-
-На каждом из 10 tracked-вопросов выполняются:
-
-1. Basic retrieval и ответ;
-2. query rewrite;
-3. Enhanced retrieval и ответ;
-4. blind judge обоих ответов по шкале 0–2.
-
-Метрики:
-
-- blind judge score;
-- expected-source coverage;
-- candidates до и после threshold;
-- количество filtered chunks;
-- empty-context rate;
-- latency и token usage;
-- rewritten queries и paired answers.
-
-Markdown-отчёт экспортируется кнопкой `Export Markdown`.
-
-Контрольный набор:
-
-```text
-MCPServer/evaluation/rag-control-questions.json
-```
-
-## Установка и запуск
-
-### Ollama
+### 1. Ollama
 
 ```bash
 brew services start ollama
 ollama pull embeddinggemma
 ```
 
-### MCP-серверы
+### 2. Четыре MCP-сервера
 
-В четырёх Terminal tabs:
+В четырёх вкладках Terminal:
 
 ```bash
 cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
@@ -219,34 +187,50 @@ cd /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/MCPServer
 .venv/bin/uv run aiadvent-indexing-mcp
 ```
 
-Каждую команду запускать в отдельной вкладке.
+Порты: `8000`, `8001`, `8002`, `8003`.
 
-### Приложение
+### 3. Приложение
 
 ```bash
 open /Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/AIAdvent.xcodeproj
 ```
 
-Выбрать scheme `AIAdventMac`.
+Выбрать схему `AIAdventMac`, ввести OpenAI API key и модель `Simple`.
 
 ## Быстрая демонстрация
 
-1. Выбрать `Basic RAG`.
-2. Задать проектный вопрос и показать обычный top-4.
-3. Выбрать `Enhanced RAG`.
-4. Установить `Candidates before = 12`, `Top-K after = 4`, `Threshold = 0.40`.
-5. Повторить тот же вопрос.
-6. Показать rewritten query, flow `12 → N → 4`, score breakdown и filtered candidates.
-7. Открыть `Reranking Evaluation` и показать paired comparison.
+1. Выбрать `Grounded RAG` и настройки `12 / 4 / 0.40`.
+2. Спросить: «Какие локальные MCP-серверы регистрирует macOS-приложение и на каких портах?»
+3. Показать ответ, список источников и дословные цитаты.
+4. Прокрутить левую панель до `Last Retrieval` и `Grounding Check`.
+5. Для отрицательного примера временно установить порог `0.80` и спросить про расчёт посадочной траектории корабля на Марс.
+6. Показать сообщение «Не знаю».
+7. Вернуть порог `0.40`, открыть `Open citation check` и показать итоги 10 вопросов.
 
-Полная инструкция: [`RERANKING_SCREENCAST.md`](RERANKING_SCREENCAST.md).
+Полный сценарий: [CITATION_SCREENCAST.md](/Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/CITATION_SCREENCAST.md).
 
 ## Проверки
+
+Проверка валидатора без сети:
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
+  xcrun swiftc \
+  AIAdvent/App/RAGModels.swift \
+  AIAdvent/App/GroundedRAG.swift \
+  MCPServer/tests/GroundedRAGValidationSmoke.swift \
+  -o /tmp/aiadvent-grounded-rag-smoke
+/tmp/aiadvent-grounded-rag-smoke
+```
+
+Python-тесты:
 
 ```bash
 cd MCPServer
 .venv/bin/uv run --extra dev pytest -q
 ```
+
+Сборка macOS:
 
 ```bash
 DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
@@ -258,25 +242,23 @@ DEVELOPER_DIR=/Applications/Xcode26_5.app/Contents/Developer \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
+Проверка четырёх серверов:
+
 ```bash
 cd MCPServer
 .venv/bin/python scripts/smoke_multi_server.py
 ```
 
-Подробно: [`RERANKING_TEST_CASES.md`](RERANKING_TEST_CASES.md).
+Все сценарии: [CITATION_TEST_CASES.md](/Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/CITATION_TEST_CASES.md).
 
 ## Основные файлы
 
 ```text
 AIAdvent/App/RAGModels.swift
-AIAdvent/App/RAGQueryRewriter.swift
-AIAdvent/App/RAGSettingsStore.swift
+AIAdvent/App/GroundedRAG.swift
+AIAdvent/App/GroundedRAGAnswerGenerator.swift
 AIAdvent/App/Agent.swift
 AIAdvent/Mac/RAGRetrievalClient.swift
-AIAdvent/Mac/RerankingEvaluationModels.swift
-AIAdvent/Mac/RerankingEvaluationViewModel.swift
-AIAdvent/Mac/RerankingEvaluationView.swift
-MCPServer/src/indexing_mcp_server/retrieval.py
-MCPServer/src/indexing_mcp_server/storage.py
-MCPServer/src/indexing_mcp_server/server.py
+AIAdvent/Mac/CitationEvaluationView.swift
+MCPServer/tests/GroundedRAGValidationSmoke.swift
 ```
