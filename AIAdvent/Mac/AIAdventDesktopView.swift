@@ -51,14 +51,40 @@ private extension AIAdventDesktopView {
 	var sidebar: some View {
 		List {
 			Section("Request") {
-				Picker("Mode", selection: $viewModel.selectedProvider) {
-					ForEach(LLMProvider.allCases) { provider in
-						Text(provider.title).tag(provider)
+				Picker(
+					"Mode",
+					selection: Binding(
+						get: { viewModel.selectedChatMode },
+						set: { viewModel.selectChatMode($0) }
+					)
+				) {
+					ForEach(ChatMode.allCases) { mode in
+						Text(mode.title).tag(mode)
 					}
 				}
 				.disabled(viewModel.isLoading)
 
-				if viewModel.selectedProvider == .openAI {
+				if viewModel.selectedChatMode == .day28OllamaRAG {
+					Picker("Generation", selection: $viewModel.selectedProvider) {
+						ForEach(LLMProvider.allCases) { provider in
+							Text(provider.title).tag(provider)
+						}
+					}
+					.disabled(viewModel.isLoading)
+
+					if viewModel.selectedProvider == .openAI {
+						Picker("Model", selection: $viewModel.selectedModel) {
+							ForEach(AIAdventModel.allCases.filter { $0 != .local }) { model in
+								Text(model.title).tag(model)
+							}
+						}
+						SecureField("API key", text: $viewModel.apiKey)
+							.platformPasswordInput()
+					} else {
+						TextField("Ollama model", text: $viewModel.ollamaModel)
+							.disabled(viewModel.isLoading)
+					}
+				} else if viewModel.selectedProvider == .openAI {
 					Picker("Model", selection: $viewModel.selectedModel) {
 						ForEach(AIAdventModel.allCases.filter { $0 != .local }) { model in
 							Text(model.title)
@@ -103,10 +129,9 @@ private extension AIAdventDesktopView {
 				.disabled(viewModel.profiles.isEmpty)
 			}
 
-			if viewModel.selectedProvider == .openAI {
 			Section("RAG") {
 				Picker("Answer mode", selection: $viewModel.ragMode) {
-					ForEach(RAGMode.allCases) { mode in
+					ForEach(availableRAGModes) { mode in
 						Text(mode.title).tag(mode)
 					}
 				}
@@ -162,6 +187,30 @@ private extension AIAdventDesktopView {
 						.foregroundStyle(.secondary)
 				}
 
+				if viewModel.ragMode == .ollamaRAG {
+					Button {
+						Task { await viewModel.checkLocalRAGConnection() }
+					} label: {
+						if viewModel.isCheckingLocalRAG {
+							ProgressView()
+						} else {
+							Text("Check local RAG")
+						}
+					}
+					.disabled(viewModel.isLoading || viewModel.isCheckingLocalRAG)
+
+					Text(
+						viewModel.localRAGConnectionStatus
+							?? (
+								viewModel.selectedProvider == .ollama
+									? "Fully local: embeddinggemma → SQLite index → qwen3:8b"
+									: "Local retrieval + cloud generation: embeddinggemma → SQLite index → OpenAI"
+							)
+					)
+					.font(.caption)
+					.foregroundStyle(.secondary)
+				}
+
 				Button("Open 10-question comparison") {
 					openWindow(id: "rag-evaluation")
 				}
@@ -179,6 +228,8 @@ private extension AIAdventDesktopView {
 				}
 			}
 
+			if viewModel.selectedProvider == .openAI,
+				viewModel.selectedChatMode != .day28OllamaRAG {
 			Section("MCP") {
 				Toggle(
 					"Use MCP orchestration",
@@ -560,6 +611,16 @@ private extension AIAdventDesktopView {
 		return String(format: "%.1f%%", percent)
 	}
 
+	var availableRAGModes: [RAGMode] {
+		if viewModel.selectedChatMode == .day28OllamaRAG {
+			return [.ollamaRAG]
+		}
+
+		return viewModel.selectedProvider == .ollama
+			? [.withoutRAG]
+			: RAGMode.allCases
+	}
+
 	var activeModelTitle: String {
 		viewModel.selectedProvider == .ollama
 			? viewModel.ollamaModel
@@ -567,9 +628,9 @@ private extension AIAdventDesktopView {
 	}
 
 	var activeModeTitle: String {
-		viewModel.selectedProvider == .ollama
-			? "Local chat"
-			: viewModel.ragMode.title
+		viewModel.ragMode == .ollamaRAG
+			? viewModel.ragMode.title
+			: viewModel.selectedProvider == .ollama ? "Day 26 — Local LLM" : viewModel.ragMode.title
 	}
 
 	var memoryText: String {

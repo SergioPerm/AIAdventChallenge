@@ -6,6 +6,7 @@ enum RAGMode: String, CaseIterable, Codable, Identifiable, Sendable {
 	case enhancedRAG = "enhanced_rag"
 	case groundedRAG = "grounded_rag"
 	case memoryRAG = "memory_rag"
+	case ollamaRAG = "ollama_rag"
 
 	var id: String { rawValue }
 
@@ -21,6 +22,8 @@ enum RAGMode: String, CaseIterable, Codable, Identifiable, Sendable {
 				return "Grounded RAG"
 			case .memoryRAG:
 				return "Memory RAG Chat"
+			case .ollamaRAG:
+				return "Day 28 — Ollama + RAG"
 		}
 	}
 
@@ -37,7 +40,7 @@ enum RAGMode: String, CaseIterable, Codable, Identifiable, Sendable {
 	}
 
 	var requiresGroundedAnswer: Bool {
-		self == .groundedRAG || self == .memoryRAG
+		self == .groundedRAG || self == .memoryRAG || self == .ollamaRAG
 	}
 
 	var usesConversationTaskMemory: Bool {

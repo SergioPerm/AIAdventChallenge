@@ -8,7 +8,8 @@ struct GroundedRAGGenerationResult {
 }
 
 struct GroundedRAGAnswerGenerator {
-	let networkClient: NetworkClient
+	let openAINetworkClient: NetworkClient
+	let ollamaNetworkClient: NetworkClient
 
 	func generate(
 		question: String,
@@ -17,12 +18,24 @@ struct GroundedRAGAnswerGenerator {
 		conversationContext: String = "",
 		taskMemory: ConversationTaskMemory? = nil,
 		apiKey: String,
-		model: AIAdventModel
+		model: AIAdventModel,
+		provider: LLMProvider = .openAI,
+		ollamaModel: String = "qwen3:8b"
 	) async throws -> GroundedRAGGenerationResult {
-		guard GroundedRAGValidator.hasSufficientContext(
+		let hasSufficientContext = GroundedRAGValidator.hasSufficientContext(
 			retrieval,
 			similarityThreshold: similarityThreshold
-		) else {
+		)
+		if provider == .ollama {
+			let similarities = retrieval.hits.map {
+				"S\($0.rank ?? $0.candidateRank)=\(String(format: "%.4f", $0.similarityScore))"
+			}.joined(separator: ",")
+			print(
+				"[DAY28_RAG] grounding threshold=\(similarityThreshold) "
+					+ "hasContext=\(hasSufficientContext) similarities=[\(similarities)]"
+			)
+		}
+		guard hasSufficientContext else {
 			return GroundedRAGGenerationResult(
 				answer: .refusal("No retrieved chunk met the similarity threshold."),
 				usage: nil,
@@ -38,8 +51,13 @@ struct GroundedRAGAnswerGenerator {
 				taskMemory: taskMemory
 			),
 			apiKey: apiKey,
-			model: model
+			model: model,
+			provider: provider,
+			ollamaModel: ollamaModel
 		)
+		if provider == .ollama {
+			print("[DAY28_RAG] initial-response=\(initial.text.prefix(500))")
+		}
 		do {
 			return GroundedRAGGenerationResult(
 				answer: try GroundedRAGValidator.validate(initial.text, against: retrieval),
@@ -47,6 +65,9 @@ struct GroundedRAGAnswerGenerator {
 				repairWasRequired: false
 			)
 		} catch {
+			if provider == .ollama {
+				print("[DAY28_RAG] initial-validation-failed=\(error.localizedDescription)")
+			}
 			let repaired = try await request(
 				messages: repairMessages(
 					question: question,
@@ -54,12 +75,17 @@ struct GroundedRAGAnswerGenerator {
 					conversationContext: conversationContext,
 					taskMemory: taskMemory,
 					invalidResponse: initial.text,
-					validationError: error.localizedDescription
-				),
-				apiKey: apiKey,
-				model: model
+				validationError: error.localizedDescription
+			),
+			apiKey: apiKey,
+			model: model,
+			provider: provider,
+			ollamaModel: ollamaModel
 			)
 			let usage = Self.mergeUsage(initial.usage, repaired.usage)
+			if provider == .ollama {
+				print("[DAY28_RAG] repair-response=\(repaired.text.prefix(500))")
+			}
 			do {
 				return GroundedRAGGenerationResult(
 					answer: try GroundedRAGValidator.validate(repaired.text, against: retrieval),
@@ -67,6 +93,36 @@ struct GroundedRAGAnswerGenerator {
 					repairWasRequired: true
 				)
 			} catch {
+				if provider == .ollama {
+					print("[DAY28_RAG] repair-validation-failed=\(error.localizedDescription)")
+				}
+				if provider == .ollama, let primaryHit = retrieval.hits.first {
+					do {
+						let strictRepair = try await request(
+							messages: localStrictRepairMessages(
+								question: question,
+								retrieval: retrieval,
+								conversationContext: conversationContext,
+								taskMemory: taskMemory,
+								invalidResponse: repaired.text,
+								primaryLabel: "S\(primaryHit.rank ?? primaryHit.candidateRank)"
+							),
+							apiKey: apiKey,
+							model: model,
+							provider: provider,
+							ollamaModel: ollamaModel
+						)
+						let totalUsage = Self.mergeUsage(usage, strictRepair.usage)
+						print("[DAY28_RAG] strict-repair-response=\(strictRepair.text.prefix(500))")
+						return GroundedRAGGenerationResult(
+							answer: try GroundedRAGValidator.validate(strictRepair.text, against: retrieval),
+							usage: totalUsage,
+							repairWasRequired: true
+						)
+					} catch {
+						print("[DAY28_RAG] strict-repair-validation-failed=\(error.localizedDescription)")
+					}
+				}
 				return GroundedRAGGenerationResult(
 					answer: .refusal("The model failed the citation validation twice."),
 					usage: usage,
@@ -135,7 +191,33 @@ private extension GroundedRAGAnswerGenerator {
 				role: "user",
 				content: """
 				The response failed validation: \(validationError)
-				Return corrected JSON only. Copy every quote exactly from the cited chunk.
+				Return corrected JSON only. Every evidence item must use a unique citation label and a quote copied character-for-character from that cited chunk. Do not use ellipses, placeholders, summaries, translated text, or invented code. Remove every answer claim and inline citation that cannot be supported by one exact copied quote. It is valid to use fewer citations and give a narrower answer.
+				"""
+			),
+		]
+	}
+
+	func localStrictRepairMessages(
+		question: String,
+		retrieval: RAGSearchResponse,
+		conversationContext: String,
+		taskMemory: ConversationTaskMemory?,
+		invalidResponse: String,
+		primaryLabel: String
+	) -> [OpenAIChatMessage] {
+		generationMessages(
+			question: question,
+			retrieval: retrieval,
+			conversationContext: conversationContext,
+			taskMemory: taskMemory
+		) + [
+			OpenAIChatMessage(role: "assistant", content: invalidResponse),
+			OpenAIChatMessage(
+				role: "user",
+				content: """
+				This is the final local citation repair. Return exactly this JSON shape and no other keys:
+				{"answer":"a narrow answer with [\(primaryLabel)]","evidence":[{"citation":"\(primaryLabel)","quote":"exact text from chunk"}]}
+				Use exactly one inline citation, [\(primaryLabel)], in answer, and exactly one object inside the evidence array. Its quote must be copied character-for-character from chunk [\(primaryLabel)] in the retrieved context, including its original capitalization and punctuation. Do not add an Endpoint: prefix, ellipsis, or code placeholder. Narrow the answer until this one quote supports it.
 				"""
 			),
 		]
@@ -144,15 +226,29 @@ private extension GroundedRAGAnswerGenerator {
 	func request(
 		messages: [OpenAIChatMessage],
 		apiKey: String,
-		model: AIAdventModel
+		model: AIAdventModel,
+		provider: LLMProvider,
+		ollamaModel: String
 	) async throws -> RequestResult {
-		let response = try await networkClient.makeData(
-			from: OpenAIResponseRequest(
-				apiKey: apiKey,
-				model: model.rawValue,
-				messages: messages
-			)
-		)
+		let response: OpenAIResponse
+		switch provider {
+			case .openAI:
+				response = try await openAINetworkClient.makeData(
+					from: OpenAIResponseRequest(
+						apiKey: apiKey,
+						model: model.rawValue,
+						messages: messages
+					)
+				)
+			case .ollama:
+				response = try await ollamaNetworkClient.makeData(
+					from: OpenAIResponseRequest(
+						apiKey: nil,
+						model: ollamaModel,
+						messages: messages
+					)
+				)
+		}
 		guard let text = response.message?.content,
 			!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 		else {

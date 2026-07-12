@@ -62,7 +62,26 @@ enum LLMProvider: String, CaseIterable, Codable, Identifiable {
 	var title: String {
 		switch self {
 			case .ollama:
+				return "Ollama"
+			case .openAI:
+				return "OpenAI"
+		}
+	}
+}
+
+enum ChatMode: String, CaseIterable, Codable, Identifiable {
+	case day26LocalLLM
+	case day28OllamaRAG
+	case openAI
+
+	var id: String { rawValue }
+
+	var title: String {
+		switch self {
+			case .day26LocalLLM:
 				return "Day 26 — Local LLM"
+			case .day28OllamaRAG:
+				return "Day 28 — Ollama + RAG"
 			case .openAI:
 				return "OpenAI"
 		}

@@ -126,7 +126,10 @@ final class MemoryChatEvaluationViewModel: ObservableObject {
 		)
 		updater = ConversationTaskMemoryUpdater(networkClient: client)
 		self.retrievalService = retrievalService
-		answerGenerator = GroundedRAGAnswerGenerator(networkClient: client)
+		answerGenerator = GroundedRAGAnswerGenerator(
+			openAINetworkClient: client,
+			ollamaNetworkClient: client
+		)
 	}
 
 	func runAll(

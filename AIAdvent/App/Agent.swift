@@ -73,7 +73,10 @@ final class Agent: ObservableObject {
 		self.mcpToolService = mcpToolService
 		self.ragRetrievalService = ragRetrievalService
 		self.ragQueryRewriter = RAGQueryRewriter(networkClient: networkClient)
-		self.groundedRAGAnswerGenerator = GroundedRAGAnswerGenerator(networkClient: networkClient)
+		self.groundedRAGAnswerGenerator = GroundedRAGAnswerGenerator(
+			openAINetworkClient: networkClient,
+			ollamaNetworkClient: self.ollamaNetworkClient
+		)
 		self.conversationTaskMemoryUpdater = ConversationTaskMemoryUpdater(networkClient: networkClient)
 		self.promptBuilder = PromptBuilder(lastMessagesCount: lastMessagesCount)
 	}
@@ -143,7 +146,18 @@ final class Agent: ObservableObject {
 		}
 
 		do {
-			let effectiveRAGMode: RAGMode = provider == .ollama ? .withoutRAG : ragMode
+			let effectiveRAGMode: RAGMode = ragMode == .ollamaRAG
+				? .ollamaRAG
+				: provider == .ollama ? .withoutRAG : ragMode
+			let effectiveSimilarityThreshold = effectiveRAGMode == .ollamaRAG
+				? -1.0
+				: ragSimilarityThreshold
+			if effectiveRAGMode == .ollamaRAG {
+				print(
+					"[DAY28_RAG] build=2026-07-12-threshold-bypass "
+						+ "provider=\(provider.rawValue) threshold=\(effectiveSimilarityThreshold)"
+				)
+			}
 			try updateShortTermSummaryIfNeeded()
 			let requestText = try prepareTaskCommandForModelIfNeeded(taskCommand) ?? trimmedText
 			try saveLongTermMemoryDirectiveIfNeeded(from: requestText)
@@ -180,16 +194,27 @@ final class Agent: ObservableObject {
 				guard let ragRetrievalService else {
 					throw AgentToolError.ragServiceUnavailable
 				}
-				retrieval = try await ragRetrievalService.search(
+				let resolvedRetrieval = try await ragRetrievalService.search(
 					originalQuestion: requestText,
 					retrievalQuery: retrievalQuery,
 					mode: effectiveRAGMode,
 					strategy: ragStrategy,
 					candidateK: ragCandidateK,
 					topK: ragTopK,
-					similarityThreshold: ragSimilarityThreshold
+					similarityThreshold: effectiveSimilarityThreshold
 				)
-				lastRetrieval = retrieval
+				retrieval = resolvedRetrieval
+				lastRetrieval = resolvedRetrieval
+				if effectiveRAGMode == .ollamaRAG {
+					let similarities = resolvedRetrieval.hits.map {
+						"S\($0.rank ?? $0.candidateRank)=\(String(format: "%.4f", $0.similarityScore))"
+					}.joined(separator: ",")
+					print(
+						"[DAY28_RAG] retrieval run=\(resolvedRetrieval.runID) hits=\(resolvedRetrieval.hits.count) "
+							+ "embedding=\(resolvedRetrieval.embeddingModel)/\(resolvedRetrieval.embeddingDimension) "
+							+ "similarities=[\(similarities)]"
+					)
+				}
 			} else {
 				retrieval = nil
 			}
@@ -205,7 +230,7 @@ final class Agent: ObservableObject {
 				let grounded = try await groundedRAGAnswerGenerator.generate(
 					question: requestText,
 					retrieval: retrieval,
-					similarityThreshold: ragSimilarityThreshold,
+					similarityThreshold: effectiveSimilarityThreshold,
 					conversationContext: effectiveRAGMode.usesConversationTaskMemory
 						? makeConversationContext(limit: 8)
 						: "",
@@ -213,8 +238,16 @@ final class Agent: ObservableObject {
 						? conversationTaskMemory
 						: nil,
 					apiKey: key,
-					model: model
+					model: model,
+					provider: provider,
+					ollamaModel: ollamaModel
 				)
+				if effectiveRAGMode == .ollamaRAG {
+					print(
+						"[DAY28_RAG] grounded refusal=\(grounded.answer.isRefusal) "
+							+ "repair=\(grounded.repairWasRequired) citations=\(grounded.answer.citations.count)"
+					)
+				}
 				lastGroundedAnswer = grounded.answer
 				let assistantMessage = ChatMessage(
 					role: .assistant,
@@ -382,6 +415,27 @@ final class Agent: ObservableObject {
 				: "Ollama connected · pull \(model) to start chatting"
 		} catch {
 			return "Ollama unavailable · run: brew services start ollama"
+		}
+	}
+
+	func localRAGConnectionStatus(strategy: RAGChunkStrategy) async -> String {
+		guard let ragRetrievalService else {
+			return "Local RAG is unavailable in this application target."
+		}
+
+		do {
+			let retrieval = try await ragRetrievalService.search(
+				originalQuestion: "What is AIAdvent?",
+				retrievalQuery: "What is AIAdvent?",
+				mode: .ollamaRAG,
+				strategy: strategy,
+				candidateK: 1,
+				topK: 1,
+				similarityThreshold: -1
+			)
+			return "Local RAG ready · run \(retrieval.runID.prefix(8)) · \(retrieval.embeddingModel) · \(retrieval.hits.count) hit"
+		} catch {
+			return "Local RAG unavailable · start Indexing MCP on :8003. Details: \(error.localizedDescription)"
 		}
 	}
 

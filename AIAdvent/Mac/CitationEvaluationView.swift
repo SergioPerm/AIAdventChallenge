@@ -118,7 +118,10 @@ final class CitationEvaluationViewModel: ObservableObject {
 		networkClient = client
 		self.retrievalService = retrievalService
 		queryRewriter = RAGQueryRewriter(networkClient: client)
-		answerGenerator = GroundedRAGAnswerGenerator(networkClient: client)
+		answerGenerator = GroundedRAGAnswerGenerator(
+			openAINetworkClient: client,
+			ollamaNetworkClient: client
+		)
 	}
 
 	func run(

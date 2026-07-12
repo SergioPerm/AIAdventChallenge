@@ -5,6 +5,9 @@ import Foundation
 final class AIAdventRequestViewModel: ObservableObject {
 	@Published var apiKey: String = ""
 	@Published var selectedModel: AIAdventModel = .simple
+	@Published var selectedChatMode: ChatMode {
+		didSet { UserDefaults.standard.set(selectedChatMode.rawValue, forKey: "chat.mode") }
+	}
 	@Published var selectedProvider: LLMProvider {
 		didSet { UserDefaults.standard.set(selectedProvider.rawValue, forKey: "llm.provider") }
 	}
@@ -13,6 +16,8 @@ final class AIAdventRequestViewModel: ObservableObject {
 	}
 	@Published private(set) var ollamaConnectionStatus: String?
 	@Published private(set) var isCheckingOllama = false
+	@Published private(set) var localRAGConnectionStatus: String?
+	@Published private(set) var isCheckingLocalRAG = false
 	@Published var inputText: String = ""
 	@Published var ragMode: RAGMode {
 		didSet { ragSettingsStore.saveMode(ragMode) }
@@ -82,15 +87,20 @@ final class AIAdventRequestViewModel: ObservableObject {
 	init(agent: Agent, ragSettingsStore: RAGSettingsStore = RAGSettingsStore()) {
 		self.agent = agent
 		self.ragSettingsStore = ragSettingsStore
-		selectedProvider = UserDefaults.standard.string(forKey: "llm.provider")
+		let storedProvider = UserDefaults.standard.string(forKey: "llm.provider")
 			.flatMap(LLMProvider.init(rawValue:)) ?? .ollama
+		selectedProvider = storedProvider
 		ollamaModel = UserDefaults.standard.string(forKey: "ollama.chatModel") ?? "qwen3:8b"
+		selectedChatMode = UserDefaults.standard.string(forKey: "chat.mode")
+			.flatMap(ChatMode.init(rawValue:))
+			?? (storedProvider == .openAI ? .openAI : .day26LocalLLM)
 		let settings = ragSettingsStore.load()
 		ragMode = settings.mode
 		ragStrategy = settings.strategy
 		ragCandidateK = settings.candidateK
 		ragTopK = settings.topK
 		ragSimilarityThreshold = settings.similarityThreshold
+		applySelectedChatMode()
 		bindAgent()
 		agent.loadHistory()
 	}
@@ -118,6 +128,34 @@ final class AIAdventRequestViewModel: ObservableObject {
 		ollamaConnectionStatus = await agent.ollamaConnectionStatus(
 			model: ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines)
 		)
+	}
+
+	func selectChatMode(_ mode: ChatMode) {
+		selectedChatMode = mode
+		applySelectedChatMode()
+	}
+
+	func checkLocalRAGConnection() async {
+		isCheckingLocalRAG = true
+		defer { isCheckingLocalRAG = false }
+		localRAGConnectionStatus = await agent.localRAGConnectionStatus(strategy: ragStrategy)
+	}
+
+	private func applySelectedChatMode() {
+		switch selectedChatMode {
+			case .day26LocalLLM:
+				selectedProvider = .ollama
+				if ragMode == .ollamaRAG {
+					ragMode = .withoutRAG
+				}
+			case .day28OllamaRAG:
+				ragMode = .ollamaRAG
+			case .openAI:
+				selectedProvider = .openAI
+				if ragMode == .ollamaRAG {
+					ragMode = .withoutRAG
+				}
+		}
 	}
 
 	func clearHistoryButtonTapped() {

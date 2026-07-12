@@ -219,6 +219,25 @@ ollama run qwen3:8b "Привет"
 и не требует OpenAI API key. Режим OpenAI и embedding/RAG-настройки остаются
 независимыми.
 
+### Day 28 — Ollama + RAG
+
+Выберите в macOS sidebar `Day 28 — Ollama + RAG`. Retrieval всегда остаётся
+локальным: Indexing MCP на `:8003` создаёт query embedding через
+`embeddinggemma` и ищет chunks в SQLite-индексе Недели 6. В качестве генератора
+можно выбрать Ollama (`qwen3:8b`, полностью локально) или OpenAI (локальный
+retrieval + облачная генерация). Для Ollama API key не нужен.
+
+Перед запуском Day 28 должны работать оба сервиса:
+
+```bash
+brew services start ollama
+cd MCPServer
+.venv/bin/uv run aiadvent-indexing-mcp
+```
+
+Нажмите `Check local RAG`, чтобы проверить Ollama, completed index и Indexing
+MCP. Демонстрационные сценарии: `DAY_28_OLLAMA_RAG_TEST_CASES.md`.
+
 ### Четыре MCP-сервера
 
 В четырёх вкладках Terminal:

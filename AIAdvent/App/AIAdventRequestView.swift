@@ -91,7 +91,23 @@ private extension AIAdventRequestView {
 				}
 				.buttonStyle(.bordered)
 
-				Picker("Mode", selection: $viewModel.selectedProvider) {
+				Picker(
+					"Mode",
+					selection: Binding(
+						get: { viewModel.selectedChatMode },
+						set: { viewModel.selectChatMode($0) }
+					)
+				) {
+					ForEach(ChatMode.allCases) { mode in
+						Text(mode.title).tag(mode)
+					}
+				}
+				.pickerStyle(.menu)
+				.disabled(viewModel.isLoading)
+			}
+
+			if viewModel.selectedChatMode == .day28OllamaRAG {
+				Picker("Generation", selection: $viewModel.selectedProvider) {
 					ForEach(LLMProvider.allCases) { provider in
 						Text(provider.title).tag(provider)
 					}
