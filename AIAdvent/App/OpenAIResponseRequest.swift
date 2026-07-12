@@ -8,17 +8,20 @@ struct OpenAIResponseRequest: NetworkRequest {
 	let model: String
 	let messages: [OpenAIChatMessage]
 	let tools: [AgentTool]
+	let ollamaOptions: OllamaGenerationOptions?
 
 	init(
 		apiKey: String?,
 		model: String,
 		messages: [OpenAIChatMessage],
-		tools: [AgentTool] = []
+		tools: [AgentTool] = [],
+		ollamaOptions: OllamaGenerationOptions? = nil
 	) {
 		self.apiKey = apiKey
 		self.model = model
 		self.messages = messages
 		self.tools = tools
+		self.ollamaOptions = ollamaOptions
 	}
 
 	var path: String { "/v1/chat/completions" }
@@ -38,7 +41,8 @@ struct OpenAIResponseRequest: NetworkRequest {
 				messages: messages,
 				tools: tools.isEmpty ? nil : tools.map(OpenAIToolDefinition.init),
 				toolChoice: tools.isEmpty ? nil : "auto",
-				parallelToolCalls: tools.isEmpty ? nil : false
+				parallelToolCalls: tools.isEmpty ? nil : false,
+				ollamaOptions: ollamaOptions
 			)
 		)
 	}
@@ -153,6 +157,11 @@ private extension OpenAIResponseRequest {
 		let tools: [OpenAIToolDefinition]?
 		let toolChoice: String?
 		let parallelToolCalls: Bool?
+		let temperature: Double?
+		let maxTokens: Int?
+		let seed: Int?
+		let reasoningEffort: String?
+		let ollamaOptions: OllamaOptions?
 
 		private enum CodingKeys: String, CodingKey {
 			case model
@@ -160,6 +169,55 @@ private extension OpenAIResponseRequest {
 			case tools
 			case toolChoice = "tool_choice"
 			case parallelToolCalls = "parallel_tool_calls"
+			case temperature
+			case maxTokens = "max_tokens"
+			case seed
+			case reasoningEffort = "reasoning_effort"
+			case ollamaOptions = "options"
+		}
+
+		init(
+			model: String,
+			messages: [OpenAIChatMessage],
+			tools: [OpenAIToolDefinition]?,
+			toolChoice: String?,
+			parallelToolCalls: Bool?,
+			ollamaOptions: OllamaGenerationOptions?
+		) {
+			self.model = model
+			self.messages = messages
+			self.tools = tools
+			self.toolChoice = toolChoice
+			self.parallelToolCalls = parallelToolCalls
+			self.temperature = ollamaOptions?.temperature
+			self.maxTokens = ollamaOptions?.maxTokens
+			self.seed = ollamaOptions?.seed
+			self.reasoningEffort = ollamaOptions.map { $0.thinkingEnabled ? "medium" : "none" }
+			self.ollamaOptions = ollamaOptions.map(OllamaOptions.init)
+		}
+	}
+
+	struct OllamaOptions: Encodable {
+		let numCtx: Int
+		let numPredict: Int
+		let topK: Int
+		let topP: Double
+		let repeatPenalty: Double
+
+		init(_ options: OllamaGenerationOptions) {
+			numCtx = options.contextWindow
+			numPredict = options.maxTokens
+			topK = options.topK
+			topP = options.topP
+			repeatPenalty = options.repeatPenalty
+		}
+
+		private enum CodingKeys: String, CodingKey {
+			case numCtx = "num_ctx"
+			case numPredict = "num_predict"
+			case topK = "top_k"
+			case topP = "top_p"
+			case repeatPenalty = "repeat_penalty"
 		}
 	}
 }

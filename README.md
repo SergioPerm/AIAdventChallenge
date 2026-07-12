@@ -238,6 +238,23 @@ cd MCPServer
 Нажмите `Check local RAG`, чтобы проверить Ollama, completed index и Indexing
 MCP. Демонстрационные сценарии: `DAY_28_OLLAMA_RAG_TEST_CASES.md`.
 
+### День 29 — Optimized Local LLM
+
+В режиме `Day 29 — Optimized Local LLM` используется локальный профиль
+`day29-qwen3-rag`, созданный из текущей квантованной `qwen3:8b` (`Q4_K_M`).
+Профиль задаёт `temperature 0.1`, context `8192`, максимум `384` токена,
+фиксированный seed и prompt-шаблон для citation-grounded RAG. Это runtime-
+оптимизация, а не повторное квантование уже квантованного Q4-файла.
+
+```bash
+ollama create day29-qwen3-rag -f Modelfile.day29-q4
+ollama show day29-qwen3-rag
+ollama ps
+```
+
+Сравнение baseline и optimized профиля описано в
+`DAY_29_LOCAL_LLM_TEST_CASES.md`.
+
 ### Четыре MCP-сервера
 
 В четырёх вкладках Terminal:

@@ -14,6 +14,24 @@ final class AIAdventRequestViewModel: ObservableObject {
 	@Published var ollamaModel: String {
 		didSet { UserDefaults.standard.set(ollamaModel, forKey: "ollama.chatModel") }
 	}
+	@Published var ollamaOptimizationProfile: OllamaOptimizationProfile {
+		didSet { UserDefaults.standard.set(ollamaOptimizationProfile.rawValue, forKey: "ollama.optimization.profile") }
+	}
+	@Published var ollamaTemperature: Double {
+		didSet { UserDefaults.standard.set(ollamaTemperature, forKey: "ollama.optimization.temperature") }
+	}
+	@Published var ollamaMaxTokens: Int {
+		didSet { UserDefaults.standard.set(ollamaMaxTokens, forKey: "ollama.optimization.maxTokens") }
+	}
+	@Published var ollamaContextWindow: Int {
+		didSet { UserDefaults.standard.set(ollamaContextWindow, forKey: "ollama.optimization.contextWindow") }
+	}
+	@Published var ollamaSeed: Int? {
+		didSet { UserDefaults.standard.set(ollamaSeed ?? -1, forKey: "ollama.optimization.seed") }
+	}
+	@Published var ollamaThinkingEnabled: Bool {
+		didSet { UserDefaults.standard.set(ollamaThinkingEnabled, forKey: "ollama.optimization.thinking") }
+	}
 	@Published private(set) var ollamaConnectionStatus: String?
 	@Published private(set) var isCheckingOllama = false
 	@Published private(set) var localRAGConnectionStatus: String?
@@ -91,6 +109,20 @@ final class AIAdventRequestViewModel: ObservableObject {
 			.flatMap(LLMProvider.init(rawValue:)) ?? .ollama
 		selectedProvider = storedProvider
 		ollamaModel = UserDefaults.standard.string(forKey: "ollama.chatModel") ?? "qwen3:8b"
+		let storedProfile = UserDefaults.standard.string(forKey: "ollama.optimization.profile")
+			.flatMap(OllamaOptimizationProfile.init(rawValue:)) ?? .recommendedRAG
+		let profileDefaults = storedProfile.settings
+		ollamaOptimizationProfile = storedProfile
+		ollamaTemperature = UserDefaults.standard.object(forKey: "ollama.optimization.temperature") as? Double
+			?? profileDefaults.temperature
+		ollamaMaxTokens = UserDefaults.standard.object(forKey: "ollama.optimization.maxTokens") as? Int
+			?? profileDefaults.maxTokens
+		ollamaContextWindow = UserDefaults.standard.object(forKey: "ollama.optimization.contextWindow") as? Int
+			?? profileDefaults.contextWindow
+		let storedSeed = UserDefaults.standard.object(forKey: "ollama.optimization.seed") as? Int
+		ollamaSeed = storedSeed == nil || storedSeed == -1 ? profileDefaults.seed : storedSeed
+		ollamaThinkingEnabled = UserDefaults.standard.object(forKey: "ollama.optimization.thinking") as? Bool
+			?? profileDefaults.thinkingEnabled
 		selectedChatMode = UserDefaults.standard.string(forKey: "chat.mode")
 			.flatMap(ChatMode.init(rawValue:))
 			?? (storedProvider == .openAI ? .openAI : .day26LocalLLM)
@@ -114,6 +146,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 			model: selectedModel,
 			provider: selectedProvider,
 			ollamaModel: ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines),
+			ollamaOptions: selectedChatMode == .day29OptimizedLocalLLM ? ollamaGenerationOptions : nil,
 			ragMode: ragMode,
 			ragStrategy: ragStrategy,
 			ragCandidateK: ragCandidateK,
@@ -135,6 +168,16 @@ final class AIAdventRequestViewModel: ObservableObject {
 		applySelectedChatMode()
 	}
 
+	func selectOllamaOptimizationProfile(_ profile: OllamaOptimizationProfile) {
+		ollamaOptimizationProfile = profile
+		let settings = profile.settings
+		ollamaTemperature = settings.temperature
+		ollamaMaxTokens = settings.maxTokens
+		ollamaContextWindow = settings.contextWindow
+		ollamaSeed = settings.seed
+		ollamaThinkingEnabled = settings.thinkingEnabled
+	}
+
 	func checkLocalRAGConnection() async {
 		isCheckingLocalRAG = true
 		defer { isCheckingLocalRAG = false }
@@ -150,12 +193,31 @@ final class AIAdventRequestViewModel: ObservableObject {
 				}
 			case .day28OllamaRAG:
 				ragMode = .ollamaRAG
+			case .day29OptimizedLocalLLM:
+				selectedProvider = .ollama
+				if ollamaModel == "qwen3:8b" {
+					ollamaModel = "day29-qwen3-rag"
+				}
+				ragMode = .ollamaRAG
 			case .openAI:
 				selectedProvider = .openAI
 				if ragMode == .ollamaRAG {
 					ragMode = .withoutRAG
 				}
 		}
+	}
+
+	private var ollamaGenerationOptions: OllamaGenerationOptions {
+		OllamaGenerationOptions(
+			temperature: min(max(ollamaTemperature, 0), 2),
+			maxTokens: min(max(ollamaMaxTokens, 64), 4_096),
+			contextWindow: min(max(ollamaContextWindow, 2_048), 32_768),
+			topK: ollamaOptimizationProfile.settings.topK,
+			topP: ollamaOptimizationProfile.settings.topP,
+			repeatPenalty: ollamaOptimizationProfile.settings.repeatPenalty,
+			seed: ollamaSeed,
+			thinkingEnabled: ollamaThinkingEnabled
+		)
 	}
 
 	func clearHistoryButtonTapped() {

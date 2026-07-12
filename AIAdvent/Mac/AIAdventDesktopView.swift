@@ -64,7 +64,46 @@ private extension AIAdventDesktopView {
 				}
 				.disabled(viewModel.isLoading)
 
-				if viewModel.selectedChatMode == .day28OllamaRAG {
+				if viewModel.selectedChatMode == .day29OptimizedLocalLLM {
+					TextField("Ollama model", text: $viewModel.ollamaModel)
+						.disabled(viewModel.isLoading)
+
+					Picker("Profile", selection: Binding(
+						get: { viewModel.ollamaOptimizationProfile },
+						set: { viewModel.selectOllamaOptimizationProfile($0) }
+					)) {
+						ForEach(OllamaOptimizationProfile.allCases) { profile in
+							Text(profile.title).tag(profile)
+						}
+					}
+
+					Stepper(
+						value: $viewModel.ollamaTemperature,
+						in: 0...2,
+						step: 0.1
+					) {
+						Text("Temperature: \(viewModel.ollamaTemperature, specifier: "%.1f")")
+					}
+					Stepper(
+						value: $viewModel.ollamaMaxTokens,
+						in: 64...4_096,
+						step: 64
+					) {
+						Text("Max tokens: \(viewModel.ollamaMaxTokens)")
+					}
+					Stepper(
+						value: $viewModel.ollamaContextWindow,
+						in: 2_048...32_768,
+						step: 2_048
+					) {
+						Text("Context: \(viewModel.ollamaContextWindow)")
+					}
+					Toggle("Thinking", isOn: $viewModel.ollamaThinkingEnabled)
+					.toggleStyle(.checkbox)
+					Text("Quantization: Q4_K_M · seed \(viewModel.ollamaSeed.map(String.init) ?? "random")")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				} else if viewModel.selectedChatMode == .day28OllamaRAG {
 					Picker("Generation", selection: $viewModel.selectedProvider) {
 						ForEach(LLMProvider.allCases) { provider in
 							Text(provider.title).tag(provider)
@@ -612,7 +651,7 @@ private extension AIAdventDesktopView {
 	}
 
 	var availableRAGModes: [RAGMode] {
-		if viewModel.selectedChatMode == .day28OllamaRAG {
+		if viewModel.selectedChatMode == .day28OllamaRAG || viewModel.selectedChatMode == .day29OptimizedLocalLLM {
 			return [.ollamaRAG]
 		}
 
@@ -628,7 +667,9 @@ private extension AIAdventDesktopView {
 	}
 
 	var activeModeTitle: String {
-		viewModel.ragMode == .ollamaRAG
+		viewModel.selectedChatMode == .day29OptimizedLocalLLM
+			? "Day 29 — Optimized Local LLM"
+			: viewModel.ragMode == .ollamaRAG
 			? viewModel.ragMode.title
 			: viewModel.selectedProvider == .ollama ? "Day 26 — Local LLM" : viewModel.ragMode.title
 	}

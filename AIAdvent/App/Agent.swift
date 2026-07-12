@@ -106,6 +106,7 @@ final class Agent: ObservableObject {
 		model: AIAdventModel,
 		provider: LLMProvider = .openAI,
 		ollamaModel: String = "qwen3:8b",
+		ollamaOptions: OllamaGenerationOptions? = nil,
 		ragMode: RAGMode = .withoutRAG,
 		ragStrategy: RAGChunkStrategy = .fixed,
 		ragCandidateK: Int = 12,
@@ -240,7 +241,8 @@ final class Agent: ObservableObject {
 					apiKey: key,
 					model: model,
 					provider: provider,
-					ollamaModel: ollamaModel
+					ollamaModel: ollamaModel,
+					ollamaOptions: ollamaOptions
 				)
 				if effectiveRAGMode == .ollamaRAG {
 					print(
@@ -274,6 +276,7 @@ final class Agent: ObservableObject {
 				model: model,
 				provider: provider,
 				ollamaModel: ollamaModel,
+				ollamaOptions: ollamaOptions,
 				messages: prompt.messages,
 				allowMCPTools: provider == .openAI && effectiveRAGMode == .withoutRAG
 			)
@@ -302,6 +305,7 @@ final class Agent: ObservableObject {
 		model: AIAdventModel,
 		provider: LLMProvider,
 		ollamaModel: String,
+		ollamaOptions: OllamaGenerationOptions?,
 		messages initialMessages: [OpenAIChatMessage],
 		allowMCPTools: Bool = true
 	) async throws -> (text: String, usage: OpenAIResponse.Usage?) {
@@ -319,7 +323,8 @@ final class Agent: ObservableObject {
 							apiKey: apiKey,
 							model: model.rawValue,
 							messages: requestMessages,
-							tools: tools
+							tools: tools,
+							ollamaOptions: ollamaOptions
 						)
 					)
 				case .ollama:
@@ -327,7 +332,8 @@ final class Agent: ObservableObject {
 						from: OpenAIResponseRequest(
 							apiKey: nil,
 							model: ollamaModel,
-							messages: requestMessages
+							messages: requestMessages,
+							ollamaOptions: ollamaOptions
 						)
 					)
 			}

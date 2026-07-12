@@ -72,6 +72,7 @@ enum LLMProvider: String, CaseIterable, Codable, Identifiable {
 enum ChatMode: String, CaseIterable, Codable, Identifiable {
 	case day26LocalLLM
 	case day28OllamaRAG
+	case day29OptimizedLocalLLM
 	case openAI
 
 	var id: String { rawValue }
@@ -82,10 +83,80 @@ enum ChatMode: String, CaseIterable, Codable, Identifiable {
 				return "Day 26 — Local LLM"
 			case .day28OllamaRAG:
 				return "Day 28 — Ollama + RAG"
+			case .day29OptimizedLocalLLM:
+				return "Day 29 — Optimized Local LLM"
 			case .openAI:
 				return "OpenAI"
 		}
 	}
+}
+
+enum OllamaOptimizationProfile: String, CaseIterable, Codable, Identifiable {
+	case baseline
+	case recommendedRAG
+	case control
+
+	var id: String { rawValue }
+
+	var title: String {
+		switch self {
+			case .baseline:
+				return "Baseline · Q4_K_M"
+			case .recommendedRAG:
+				return "Recommended RAG"
+			case .control:
+				return "Control · larger context"
+		}
+	}
+
+	var settings: OllamaGenerationOptions {
+		switch self {
+			case .baseline:
+				return OllamaGenerationOptions(
+					temperature: 0.6,
+					maxTokens: 768,
+					contextWindow: 4096,
+					topK: 20,
+					topP: 0.95,
+					repeatPenalty: 1.0,
+					seed: nil,
+					thinkingEnabled: true
+				)
+			case .recommendedRAG:
+				return OllamaGenerationOptions(
+					temperature: 0.1,
+					maxTokens: 384,
+					contextWindow: 8192,
+					topK: 20,
+					topP: 0.90,
+					repeatPenalty: 1.05,
+					seed: 42,
+					thinkingEnabled: false
+				)
+			case .control:
+				return OllamaGenerationOptions(
+					temperature: 0.1,
+					maxTokens: 768,
+					contextWindow: 16_384,
+					topK: 20,
+					topP: 0.90,
+					repeatPenalty: 1.05,
+					seed: 42,
+					thinkingEnabled: false
+				)
+		}
+	}
+}
+
+struct OllamaGenerationOptions: Codable, Equatable, Sendable {
+	let temperature: Double
+	let maxTokens: Int
+	let contextWindow: Int
+	let topK: Int
+	let topP: Double
+	let repeatPenalty: Double
+	let seed: Int?
+	let thinkingEnabled: Bool
 }
 
 extension AIAdventModel {

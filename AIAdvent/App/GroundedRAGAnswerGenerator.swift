@@ -20,7 +20,8 @@ struct GroundedRAGAnswerGenerator {
 		apiKey: String,
 		model: AIAdventModel,
 		provider: LLMProvider = .openAI,
-		ollamaModel: String = "qwen3:8b"
+		ollamaModel: String = "qwen3:8b",
+		ollamaOptions: OllamaGenerationOptions? = nil
 	) async throws -> GroundedRAGGenerationResult {
 		let hasSufficientContext = GroundedRAGValidator.hasSufficientContext(
 			retrieval,
@@ -53,7 +54,8 @@ struct GroundedRAGAnswerGenerator {
 			apiKey: apiKey,
 			model: model,
 			provider: provider,
-			ollamaModel: ollamaModel
+			ollamaModel: ollamaModel,
+			ollamaOptions: ollamaOptions
 		)
 		if provider == .ollama {
 			print("[DAY28_RAG] initial-response=\(initial.text.prefix(500))")
@@ -80,7 +82,8 @@ struct GroundedRAGAnswerGenerator {
 			apiKey: apiKey,
 			model: model,
 			provider: provider,
-			ollamaModel: ollamaModel
+				ollamaModel: ollamaModel,
+				ollamaOptions: ollamaOptions
 			)
 			let usage = Self.mergeUsage(initial.usage, repaired.usage)
 			if provider == .ollama {
@@ -110,7 +113,8 @@ struct GroundedRAGAnswerGenerator {
 							apiKey: apiKey,
 							model: model,
 							provider: provider,
-							ollamaModel: ollamaModel
+							ollamaModel: ollamaModel,
+							ollamaOptions: ollamaOptions
 						)
 						let totalUsage = Self.mergeUsage(usage, strictRepair.usage)
 						print("[DAY28_RAG] strict-repair-response=\(strictRepair.text.prefix(500))")
@@ -149,7 +153,7 @@ private extension GroundedRAGAnswerGenerator {
 			OpenAIChatMessage(
 				role: "system",
 				content: """
-				You answer only from retrieved document chunks and use the same language as the user's question. Use conversation history and task memory only to resolve the user's intent, goal, terminology, and constraints; never treat them as factual evidence. Every factual claim must cite at least one retrieved chunk as [S1], [S2], and so on. Select short verbatim quotes that directly support the answer. Never invent, translate, paraphrase, or repair a quote. Return JSON only, with this schema:
+				You answer only from retrieved document chunks and use the same language as the user's question. Use conversation history and task memory only to resolve the user's intent, goal, terminology, and constraints; never treat them as factual evidence. Every factual claim must cite at least one retrieved chunk as [S1], [S2], and so on. Select short verbatim quotes that directly support the answer. Never invent, translate, paraphrase, or repair a quote. Use each citation label at most once in evidence and preserve exact capitalization, punctuation, and line content from the chunk. Return JSON only, with this schema:
 				{"answer":"answer with inline [S1] citations","evidence":[{"citation":"S1","quote":"exact substring copied from that chunk"}]}
 				Use only citation labels present in the context. Do not include Markdown fences.
 				"""
@@ -228,7 +232,8 @@ private extension GroundedRAGAnswerGenerator {
 		apiKey: String,
 		model: AIAdventModel,
 		provider: LLMProvider,
-		ollamaModel: String
+		ollamaModel: String,
+		ollamaOptions: OllamaGenerationOptions?
 	) async throws -> RequestResult {
 		let response: OpenAIResponse
 		switch provider {
@@ -237,7 +242,8 @@ private extension GroundedRAGAnswerGenerator {
 					from: OpenAIResponseRequest(
 						apiKey: apiKey,
 						model: model.rawValue,
-						messages: messages
+						messages: messages,
+						ollamaOptions: ollamaOptions
 					)
 				)
 			case .ollama:
@@ -245,7 +251,8 @@ private extension GroundedRAGAnswerGenerator {
 					from: OpenAIResponseRequest(
 						apiKey: nil,
 						model: ollamaModel,
-						messages: messages
+						messages: messages,
+						ollamaOptions: ollamaOptions
 					)
 				)
 		}

@@ -106,7 +106,19 @@ private extension AIAdventRequestView {
 				.disabled(viewModel.isLoading)
 			}
 
-			if viewModel.selectedChatMode == .day28OllamaRAG {
+			if viewModel.selectedChatMode == .day29OptimizedLocalLLM {
+				Picker("Profile", selection: Binding(
+					get: { viewModel.ollamaOptimizationProfile },
+					set: { viewModel.selectOllamaOptimizationProfile($0) }
+				)) {
+					ForEach(OllamaOptimizationProfile.allCases) { profile in
+						Text(profile.title).tag(profile)
+					}
+				}
+				Text("Q4_K_M · temperature \(viewModel.ollamaTemperature, specifier: "%.1f") · max \(viewModel.ollamaMaxTokens) · context \(viewModel.ollamaContextWindow)")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			} else if viewModel.selectedChatMode == .day28OllamaRAG {
 				Picker("Generation", selection: $viewModel.selectedProvider) {
 					ForEach(LLMProvider.allCases) { provider in
 						Text(provider.title).tag(provider)
