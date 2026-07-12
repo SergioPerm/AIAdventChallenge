@@ -51,32 +51,59 @@ private extension AIAdventDesktopView {
 	var sidebar: some View {
 		List {
 			Section("Request") {
+				Picker("Mode", selection: $viewModel.selectedProvider) {
+					ForEach(LLMProvider.allCases) { provider in
+						Text(provider.title).tag(provider)
+					}
+				}
+				.disabled(viewModel.isLoading)
+
+				if viewModel.selectedProvider == .openAI {
 					Picker("Model", selection: $viewModel.selectedModel) {
-						ForEach(AIAdventModel.allCases) { model in
+						ForEach(AIAdventModel.allCases.filter { $0 != .local }) { model in
 							Text(model.title)
 								.tag(model)
 						}
 					}
 					.disabled(viewModel.isLoading)
 
-					Picker(
-						"Profile",
-						selection: Binding(
-							get: { viewModel.activeProfile?.id ?? "" },
-							set: { viewModel.selectProfile($0) }
-						)
-					) {
-						ForEach(viewModel.profiles) { profile in
-							Text(profile.name)
-								.tag(profile.id)
-						}
-					}
-					.disabled(viewModel.profiles.isEmpty)
-
 					SecureField("API key", text: $viewModel.apiKey)
 						.platformPasswordInput()
+				} else {
+					TextField("Ollama model", text: $viewModel.ollamaModel)
+						.disabled(viewModel.isLoading)
+
+					Button {
+						Task { await viewModel.checkOllamaConnection() }
+					} label: {
+						if viewModel.isCheckingOllama {
+							ProgressView()
+						} else {
+							Text("Check Ollama")
+						}
+					}
+					.disabled(viewModel.isLoading || viewModel.isCheckingOllama)
+
+					Text(viewModel.ollamaConnectionStatus ?? "Local endpoint: http://127.0.0.1:11434")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+
+				Picker(
+					"Profile",
+					selection: Binding(
+						get: { viewModel.activeProfile?.id ?? "" },
+						set: { viewModel.selectProfile($0) }
+					)
+				) {
+					ForEach(viewModel.profiles) { profile in
+						Text(profile.name).tag(profile.id)
+					}
+				}
+				.disabled(viewModel.profiles.isEmpty)
 			}
 
+			if viewModel.selectedProvider == .openAI {
 			Section("RAG") {
 				Picker("Answer mode", selection: $viewModel.ragMode) {
 					ForEach(RAGMode.allCases) { mode in
@@ -179,6 +206,7 @@ private extension AIAdventDesktopView {
 				Text("The model selects tools; the client routes each call to its owning server.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
+			}
 			}
 
 			if !viewModel.mcpExecutionTrace.isEmpty {
@@ -365,7 +393,7 @@ private extension AIAdventDesktopView {
 			VStack(alignment: .leading, spacing: 2) {
 				Text("AI Agent")
 					.font(.headline)
-				Text("\(viewModel.selectedModel.title) · \(viewModel.ragMode.title) · \(activeProfileText) · task \(activeTaskText) · memory \(includedLayersText)")
+					Text("\(activeModelTitle) · \(activeModeTitle) · \(activeProfileText) · task \(activeTaskText) · memory \(includedLayersText)")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}
@@ -431,7 +459,11 @@ private extension AIAdventDesktopView {
 				.foregroundStyle(.secondary)
 			Text("Start a conversation")
 				.font(.title3.weight(.semibold))
-			Text("Choose a model, paste the API key, and send the first message.")
+			Text(
+				viewModel.selectedProvider == .ollama
+					? "Choose the local Ollama model and send the first message."
+					: "Choose a model, paste the API key, and send the first message."
+			)
 				.foregroundStyle(.secondary)
 		}
 		.multilineTextAlignment(.center)
@@ -526,6 +558,18 @@ private extension AIAdventDesktopView {
 
 		let percent = Double(inputTokens) / Double(lastMetrics.model.contextLimit) * 100
 		return String(format: "%.1f%%", percent)
+	}
+
+	var activeModelTitle: String {
+		viewModel.selectedProvider == .ollama
+			? viewModel.ollamaModel
+			: viewModel.selectedModel.title
+	}
+
+	var activeModeTitle: String {
+		viewModel.selectedProvider == .ollama
+			? "Local chat"
+			: viewModel.ragMode.title
 	}
 
 	var memoryText: String {

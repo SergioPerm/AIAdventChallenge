@@ -32,6 +32,7 @@ final class Agent: ObservableObject {
 
 	private let lastMessagesCount = 5
 	private let networkClient: NetworkClient
+	private let ollamaNetworkClient: NetworkClient
 	private let historyRepository: ChatHistoryRepository
 	private let memoryRepository: MemoryRepository
 	private let profileRepository: ProfileRepository
@@ -55,9 +56,14 @@ final class Agent: ObservableObject {
 		conversationTaskMemoryRepository: ConversationTaskMemoryRepository,
 		invariantRepository: InvariantRepository,
 		mcpToolService: (any MCPToolServicing)? = nil,
-		ragRetrievalService: (any RAGRetrievalServicing)? = nil
+		ragRetrievalService: (any RAGRetrievalServicing)? = nil,
+		ollamaNetworkClient: NetworkClient? = nil
 	) {
 		self.networkClient = networkClient
+		self.ollamaNetworkClient = ollamaNetworkClient ?? NetworkClient(
+			downloader: URLSession.shared,
+			requestMaker: RequestMaker(baseURL: URL(string: "http://127.0.0.1:11434")!)
+		)
 		self.historyRepository = historyRepository
 		self.memoryRepository = memoryRepository
 		self.profileRepository = profileRepository
@@ -95,6 +101,8 @@ final class Agent: ObservableObject {
 		_ text: String,
 		apiKey: String,
 		model: AIAdventModel,
+		provider: LLMProvider = .openAI,
+		ollamaModel: String = "qwen3:8b",
 		ragMode: RAGMode = .withoutRAG,
 		ragStrategy: RAGChunkStrategy = .fixed,
 		ragCandidateK: Int = 12,
@@ -121,7 +129,7 @@ final class Agent: ObservableObject {
 			return
 		}
 
-		guard !key.isEmpty else {
+		guard provider == .ollama || !key.isEmpty else {
 			errorText = "API key is required"
 			return
 		}
@@ -135,13 +143,14 @@ final class Agent: ObservableObject {
 		}
 
 		do {
+			let effectiveRAGMode: RAGMode = provider == .ollama ? .withoutRAG : ragMode
 			try updateShortTermSummaryIfNeeded()
 			let requestText = try prepareTaskCommandForModelIfNeeded(taskCommand) ?? trimmedText
 			try saveLongTermMemoryDirectiveIfNeeded(from: requestText)
 			try reloadMemory()
 			var preparationUsage: OpenAIResponse.Usage?
 			let retrievalQuery: String
-			if ragMode.usesConversationTaskMemory {
+			if effectiveRAGMode.usesConversationTaskMemory {
 				let update = try await conversationTaskMemoryUpdater.update(
 					latestUserMessage: requestText,
 					conversationContext: makeConversationContext(),
@@ -154,7 +163,7 @@ final class Agent: ObservableObject {
 				conversationTaskMemory = update.memory
 				retrievalQuery = update.searchQuery
 				preparationUsage = update.usage
-			} else if ragMode.usesQueryRewrite {
+			} else if effectiveRAGMode.usesQueryRewrite {
 				let rewrite = try await ragQueryRewriter.rewrite(
 					question: requestText,
 					conversationContext: makeConversationContext(),
@@ -167,14 +176,14 @@ final class Agent: ObservableObject {
 				retrievalQuery = requestText
 			}
 			let retrieval: RAGSearchResponse?
-			if ragMode.usesRetrieval {
+			if effectiveRAGMode.usesRetrieval {
 				guard let ragRetrievalService else {
 					throw AgentToolError.ragServiceUnavailable
 				}
 				retrieval = try await ragRetrievalService.search(
 					originalQuestion: requestText,
 					retrievalQuery: retrievalQuery,
-					mode: ragMode,
+					mode: effectiveRAGMode,
 					strategy: ragStrategy,
 					candidateK: ragCandidateK,
 					topK: ragTopK,
@@ -184,9 +193,9 @@ final class Agent: ObservableObject {
 			} else {
 				retrieval = nil
 			}
-			if ragMode.requiresGroundedAnswer, let retrieval {
+			if effectiveRAGMode.requiresGroundedAnswer, let retrieval {
 				lastPromptPreview = [
-					ragMode.usesConversationTaskMemory
+					effectiveRAGMode.usesConversationTaskMemory
 						? conversationTaskMemory?.promptText ?? ""
 						: "",
 					retrieval.promptBlock,
@@ -197,10 +206,10 @@ final class Agent: ObservableObject {
 					question: requestText,
 					retrieval: retrieval,
 					similarityThreshold: ragSimilarityThreshold,
-					conversationContext: ragMode.usesConversationTaskMemory
+					conversationContext: effectiveRAGMode.usesConversationTaskMemory
 						? makeConversationContext(limit: 8)
 						: "",
-					taskMemory: ragMode.usesConversationTaskMemory
+					taskMemory: effectiveRAGMode.usesConversationTaskMemory
 						? conversationTaskMemory
 						: nil,
 					apiKey: key,
@@ -216,7 +225,7 @@ final class Agent: ObservableObject {
 				try saveAssistantOutputToTaskNotesIfNeeded(assistantMessage)
 				appendAndSave(
 					ChatUsageMetrics(
-						model: model,
+						model: provider == .ollama ? .local : model,
 						usage: mergedUsage(preparationUsage, grounded.usage)
 					)
 				)
@@ -230,8 +239,10 @@ final class Agent: ObservableObject {
 			let result = try await executeAgentRequest(
 				apiKey: key,
 				model: model,
+				provider: provider,
+				ollamaModel: ollamaModel,
 				messages: prompt.messages,
-				allowMCPTools: ragMode == .withoutRAG
+				allowMCPTools: provider == .openAI && effectiveRAGMode == .withoutRAG
 			)
 			let assistantMessage = ChatMessage(
 				role: .assistant,
@@ -242,18 +253,22 @@ final class Agent: ObservableObject {
 			try saveAssistantOutputToTaskNotesIfNeeded(assistantMessage)
 
 			let metrics = ChatUsageMetrics(
-				model: model,
+				model: provider == .ollama ? .local : model,
 				usage: mergedUsage(preparationUsage, result.usage)
 			)
 			appendAndSave(metrics)
 		} catch {
-			errorText = makeUserFacingErrorText(from: error)
+			errorText = provider == .ollama
+				? "Ollama request failed. Run: brew services start ollama. Details: \(error.localizedDescription)"
+				: makeUserFacingErrorText(from: error)
 		}
 	}
 
 	private func executeAgentRequest(
 		apiKey: String,
 		model: AIAdventModel,
+		provider: LLMProvider,
+		ollamaModel: String,
 		messages initialMessages: [OpenAIChatMessage],
 		allowMCPTools: Bool = true
 	) async throws -> (text: String, usage: OpenAIResponse.Usage?) {
@@ -263,14 +278,26 @@ final class Agent: ObservableObject {
 		let maximumToolRounds = 8
 
 		for round in 0...maximumToolRounds {
-			let response = try await networkClient.makeData(
-				from: OpenAIResponseRequest(
-					apiKey: apiKey,
-					model: model.rawValue,
-					messages: requestMessages,
-					tools: tools
-				)
-			)
+			let response: OpenAIResponse
+			switch provider {
+				case .openAI:
+					response = try await networkClient.makeData(
+						from: OpenAIResponseRequest(
+							apiKey: apiKey,
+							model: model.rawValue,
+							messages: requestMessages,
+							tools: tools
+						)
+					)
+				case .ollama:
+					response = try await ollamaNetworkClient.makeData(
+						from: OpenAIResponseRequest(
+							apiKey: nil,
+							model: ollamaModel,
+							messages: requestMessages
+						)
+					)
+			}
 			accumulatedUsage = mergedUsage(accumulatedUsage, response.usage)
 
 			guard let toolCalls = response.message?.toolCalls, !toolCalls.isEmpty else {
@@ -344,6 +371,18 @@ final class Agent: ObservableObject {
 		}
 
 		throw AgentToolError.maximumToolRoundsReached
+	}
+
+	func ollamaConnectionStatus(model: String) async -> String {
+		do {
+			let response = try await ollamaNetworkClient.makeData(from: OllamaTagsRequest())
+			let isModelAvailable = response.models.contains { $0.name == model }
+			return isModelAvailable
+				? "Ollama connected · \(model) is ready"
+				: "Ollama connected · pull \(model) to start chatting"
+		} catch {
+			return "Ollama unavailable · run: brew services start ollama"
+		}
 	}
 
 	private func appendMCPExecutionEvent(

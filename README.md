@@ -204,6 +204,21 @@ brew services start ollama
 ollama pull embeddinggemma
 ```
 
+### Day 26 — Local LLM
+
+`embeddinggemma` используется только для embeddings в RAG. Для локального
+чата установите отдельную генеративную модель:
+
+```bash
+ollama pull qwen3:8b
+ollama run qwen3:8b "Привет"
+```
+
+В приложении выберите режим `Day 26 — Local LLM`, укажите `qwen3:8b` и нажмите
+`Check Ollama`. Обычный чат отправляется на `http://127.0.0.1:11434/v1/chat/completions`
+и не требует OpenAI API key. Режим OpenAI и embedding/RAG-настройки остаются
+независимыми.
+
 ### Четыре MCP-сервера
 
 В четырёх вкладках Terminal:

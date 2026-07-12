@@ -91,22 +91,58 @@ private extension AIAdventRequestView {
 				}
 				.buttonStyle(.bordered)
 
-				Picker("Model", selection: $viewModel.selectedModel) {
-					ForEach(AIAdventModel.allCases) { model in
-						Text("\(model.title) · \(model.subtitle)")
-							.tag(model)
+				Picker("Mode", selection: $viewModel.selectedProvider) {
+					ForEach(LLMProvider.allCases) { provider in
+						Text(provider.title).tag(provider)
 					}
 				}
 				.pickerStyle(.menu)
 				.disabled(viewModel.isLoading)
 			}
 
-			SecureField("API key", text: $viewModel.apiKey)
-				.platformPasswordInput()
-				.padding(.horizontal, 12)
-				.frame(height: 44)
-				.background(Color.appSecondaryBackground)
-				.clipShape(RoundedRectangle(cornerRadius: 8))
+			if viewModel.selectedProvider == .openAI {
+				Picker("Model", selection: $viewModel.selectedModel) {
+					ForEach(AIAdventModel.allCases.filter { $0 != .local }) { model in
+						Text("\(model.title) · \(model.subtitle)")
+							.tag(model)
+					}
+				}
+				.pickerStyle(.menu)
+				.disabled(viewModel.isLoading)
+
+				SecureField("API key", text: $viewModel.apiKey)
+					.platformPasswordInput()
+					.padding(.horizontal, 12)
+					.frame(height: 44)
+					.background(Color.appSecondaryBackground)
+					.clipShape(RoundedRectangle(cornerRadius: 8))
+			} else {
+				HStack(spacing: 10) {
+					TextField("Ollama model", text: $viewModel.ollamaModel)
+						.textFieldStyle(.plain)
+						.padding(.horizontal, 12)
+						.frame(height: 40)
+						.background(Color.appSecondaryBackground)
+						.clipShape(RoundedRectangle(cornerRadius: 8))
+
+					Button {
+						Task { await viewModel.checkOllamaConnection() }
+					} label: {
+						if viewModel.isCheckingOllama {
+							ProgressView()
+						} else {
+							Text("Check Ollama")
+						}
+					}
+					.buttonStyle(.bordered)
+					.disabled(viewModel.isLoading || viewModel.isCheckingOllama)
+				}
+
+				Text(viewModel.ollamaConnectionStatus ?? "Local endpoint: http://127.0.0.1:11434")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.frame(maxWidth: .infinity, alignment: .leading)
+			}
 		}
 		.padding(16)
 		.background(Color.appBackground)

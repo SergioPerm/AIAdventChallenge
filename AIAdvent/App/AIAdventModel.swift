@@ -4,6 +4,7 @@ enum AIAdventModel: String, CaseIterable, Codable, Identifiable {
 	case simple = "gpt-5.4-mini"
 	case balanced = "gpt-5.4"
 	case advanced = "gpt-5.5"
+	case local = "local-ollama"
 
 	var id: String { rawValue }
 
@@ -15,15 +16,27 @@ enum AIAdventModel: String, CaseIterable, Codable, Identifiable {
 				return "Balanced"
 			case .advanced:
 				return "Advanced"
+			case .local:
+				return "Day 26"
 		}
 	}
 
 	var subtitle: String {
-		rawValue
+		switch self {
+			case .local:
+				return "Ollama"
+			default:
+				return rawValue
+		}
 	}
 
 	var contextLimit: Int {
-		270_000
+		switch self {
+			case .local:
+				return 32_768
+			default:
+				return 270_000
+		}
 	}
 
 	var pricing: Pricing {
@@ -34,6 +47,24 @@ enum AIAdventModel: String, CaseIterable, Codable, Identifiable {
 				return Pricing(input: 2.50, cachedInput: 0.25, output: 15.00)
 			case .advanced:
 				return Pricing(input: 5.00, cachedInput: 0.50, output: 30.00)
+			case .local:
+				return Pricing(input: 0, cachedInput: 0, output: 0)
+		}
+	}
+}
+
+enum LLMProvider: String, CaseIterable, Codable, Identifiable {
+	case ollama
+	case openAI
+
+	var id: String { rawValue }
+
+	var title: String {
+		switch self {
+			case .ollama:
+				return "Day 26 — Local LLM"
+			case .openAI:
+				return "OpenAI"
 		}
 	}
 }

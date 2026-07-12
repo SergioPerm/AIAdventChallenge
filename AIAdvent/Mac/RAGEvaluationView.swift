@@ -51,7 +51,7 @@ private extension RAGEvaluationView {
 
 			HStack(spacing: 16) {
 				Picker("Model", selection: $agentViewModel.selectedModel) {
-					ForEach(AIAdventModel.allCases) { model in
+					ForEach(AIAdventModel.allCases.filter { $0 != .local }) { model in
 						Text(model.title).tag(model)
 					}
 				}

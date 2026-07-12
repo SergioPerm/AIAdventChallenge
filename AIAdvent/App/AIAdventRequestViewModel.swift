@@ -5,6 +5,14 @@ import Foundation
 final class AIAdventRequestViewModel: ObservableObject {
 	@Published var apiKey: String = ""
 	@Published var selectedModel: AIAdventModel = .simple
+	@Published var selectedProvider: LLMProvider {
+		didSet { UserDefaults.standard.set(selectedProvider.rawValue, forKey: "llm.provider") }
+	}
+	@Published var ollamaModel: String {
+		didSet { UserDefaults.standard.set(ollamaModel, forKey: "ollama.chatModel") }
+	}
+	@Published private(set) var ollamaConnectionStatus: String?
+	@Published private(set) var isCheckingOllama = false
 	@Published var inputText: String = ""
 	@Published var ragMode: RAGMode {
 		didSet { ragSettingsStore.saveMode(ragMode) }
@@ -61,7 +69,11 @@ final class AIAdventRequestViewModel: ObservableObject {
 	var canSend: Bool {
 		!isLoading
 			&& !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-			&& !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+			&& (
+				selectedProvider == .ollama
+					? !ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+					: !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+			)
 	}
 
 	private let agent: Agent
@@ -70,6 +82,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 	init(agent: Agent, ragSettingsStore: RAGSettingsStore = RAGSettingsStore()) {
 		self.agent = agent
 		self.ragSettingsStore = ragSettingsStore
+		selectedProvider = UserDefaults.standard.string(forKey: "llm.provider")
+			.flatMap(LLMProvider.init(rawValue:)) ?? .ollama
+		ollamaModel = UserDefaults.standard.string(forKey: "ollama.chatModel") ?? "qwen3:8b"
 		let settings = ragSettingsStore.load()
 		ragMode = settings.mode
 		ragStrategy = settings.strategy
@@ -87,11 +102,21 @@ final class AIAdventRequestViewModel: ObservableObject {
 			text,
 			apiKey: apiKey,
 			model: selectedModel,
+			provider: selectedProvider,
+			ollamaModel: ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines),
 			ragMode: ragMode,
 			ragStrategy: ragStrategy,
 			ragCandidateK: ragCandidateK,
 			ragTopK: ragTopK,
 			ragSimilarityThreshold: ragSimilarityThreshold
+		)
+	}
+
+	func checkOllamaConnection() async {
+		isCheckingOllama = true
+		defer { isCheckingOllama = false }
+		ollamaConnectionStatus = await agent.ollamaConnectionStatus(
+			model: ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines)
 		)
 	}
 

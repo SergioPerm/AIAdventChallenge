@@ -4,13 +4,13 @@ import NetworkClient
 struct OpenAIResponseRequest: NetworkRequest {
 	typealias ResultType = OpenAIResponse
 
-	let apiKey: String
+	let apiKey: String?
 	let model: String
 	let messages: [OpenAIChatMessage]
 	let tools: [AgentTool]
 
 	init(
-		apiKey: String,
+		apiKey: String?,
 		model: String,
 		messages: [OpenAIChatMessage],
 		tools: [AgentTool] = []
@@ -25,10 +25,11 @@ struct OpenAIResponseRequest: NetworkRequest {
 	var method: HTTPMethod { .post }
 	var timeoutInterval: TimeInterval { 60 }
 	var headers: [String: String]? {
-		[
-			"Authorization": "Bearer \(apiKey)",
-			"Content-Type": "application/json"
-		]
+		var headers = ["Content-Type": "application/json"]
+		if let apiKey, !apiKey.isEmpty {
+			headers["Authorization"] = "Bearer \(apiKey)"
+		}
+		return headers
 	}
 	var body: Data? {
 		try? JSONEncoder().encode(
@@ -40,6 +41,21 @@ struct OpenAIResponseRequest: NetworkRequest {
 				parallelToolCalls: tools.isEmpty ? nil : false
 			)
 		)
+	}
+}
+
+struct OllamaTagsRequest: NetworkRequest {
+	typealias ResultType = OllamaTagsResponse
+
+	var path: String { "/api/tags" }
+	var method: HTTPMethod { .get }
+}
+
+struct OllamaTagsResponse: Decodable {
+	let models: [Model]
+
+	struct Model: Decodable {
+		let name: String
 	}
 }
 

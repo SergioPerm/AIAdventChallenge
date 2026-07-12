@@ -40,7 +40,7 @@ private extension RerankingEvaluationView {
 
 			HStack(spacing: 16) {
 				Picker("Model", selection: $agentViewModel.selectedModel) {
-					ForEach(AIAdventModel.allCases) { Text($0.title).tag($0) }
+					ForEach(AIAdventModel.allCases.filter { $0 != .local }) { Text($0.title).tag($0) }
 				}
 				.frame(width: 180)
 				Picker("Chunks", selection: $agentViewModel.ragStrategy) {
