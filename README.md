@@ -255,6 +255,35 @@ ollama ps
 Сравнение baseline и optimized профиля описано в
 `DAY_29_LOCAL_LLM_TEST_CASES.md`.
 
+### День 30 — Private local LLM service
+
+`PrivateLLMService` — отдельный FastAPI-сервис перед localhost Ollama. Он
+отдаёт простой web chat и OpenAI-compatible `POST /v1/chat/completions`, но
+требует API key, ограничивает payload/output, rate limit и число одновременных
+генераций. На Mac сервис и Ollama слушают только `127.0.0.1`; для iPhone
+используется private HTTPS через Tailscale Serve, а не публичный Funnel.
+
+```bash
+cd PrivateLLMService
+cp .env.example .env
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+set -a; source .env; set +a
+uvicorn app.main:app --host 127.0.0.1 --port 8088
+```
+
+После входа в Tailscale на Mac и iPhone:
+
+```bash
+tailscale serve --https=443 http://127.0.0.1:8088
+tailscale serve status
+```
+
+Полная настройка, команды остановки, API пример и VPS-вариант — в
+[PrivateLLMService/README.md](/Users/sergiolechini/Documents/iOS/Projects/AIAdventProject/PrivateLLMService/README.md). Проверки для презентации:
+`DAY_30_PRIVATE_SERVICE_TEST_CASES.md`.
+
 ### Четыре MCP-сервера
 
 В четырёх вкладках Terminal:

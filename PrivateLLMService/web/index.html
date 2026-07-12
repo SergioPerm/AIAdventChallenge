@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AIAdvent — private local LLM</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <div>
+          <p class="eyebrow">DAY 30 · PRIVATE SERVICE</p>
+          <h1>Локальная LLM</h1>
+          <p class="subtle">Чат с Ollama через приватный API. История остаётся в этом браузере.</p>
+        </div>
+        <span id="status" class="status">Подключение…</span>
+      </header>
+
+      <section class="access-panel" id="access-panel">
+        <label for="api-key">Ключ доступа</label>
+        <div class="access-row">
+          <input id="api-key" type="password" autocomplete="off" placeholder="SERVICE_API_KEY" />
+          <button id="connect" type="button">Подключиться</button>
+        </div>
+        <p>Ключ сохраняется только в sessionStorage текущей вкладки.</p>
+      </section>
+
+      <section class="chat-panel">
+        <div class="toolbar">
+          <label for="model">Модель</label>
+          <select id="model" disabled><option>Загрузка…</option></select>
+          <button id="clear" class="secondary" type="button">Очистить чат</button>
+        </div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <form id="composer">
+          <textarea id="message" rows="3" maxlength="12000" placeholder="Напишите сообщение…" disabled></textarea>
+          <button id="send" type="submit" disabled>Отправить</button>
+        </form>
+      </section>
+    </main>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
