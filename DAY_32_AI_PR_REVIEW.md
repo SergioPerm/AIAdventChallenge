@@ -1,4 +1,4 @@
-# День 32 — локальное AI-ревью PR
+# День 32 — AI-ревью PR
 
 Ревью запускается из нашего macOS-приложения, а не из отдельного внешнего
 скрипта. Это ручной pipeline: по условию задания реактивный trigger GitHub
@@ -13,7 +13,7 @@ Project MCP: branch + changed files + unified diff против main
         ↓
 Indexing MCP / RAG: README + docs + исходный код
         ↓
-локальная Ollama
+OpenAI model
         ↓
 Potential bugs / Architecture problems / Recommendations
 ```
@@ -23,7 +23,7 @@ Project MCP выполняет только фиксированные read-only
 
 ## Подготовка
 
-1. Запустите Ollama и убедитесь, что модель доступна в приложении.
+1. Запустите Ollama: она используется локальным RAG для embeddings.
 2. Запустите Indexing MCP на `:8003` и Project MCP на `:8004`.
 3. В Indexing MCP проиндексируйте `README.md`, `docs/` и исходники проекта.
 4. Заберите ветку тестового PR локально и checkout-ните её. Нужна доступная
@@ -37,8 +37,10 @@ git switch <ветка-PR>
 ## Запуск
 
 1. Откройте macOS-приложение.
-2. В `Mode` выберите **Day 32 — Local AI PR Review**.
-3. Введите `/review` и отправьте сообщение.
+2. В `Mode` выберите **Day 32 — AI PR Review**.
+3. Выберите OpenAI model и вставьте API key в защищённое поле. Ключ не
+   сохраняется в репозитории.
+4. Введите `/review` и отправьте сообщение.
 
 Можно сузить задачу: `/review проверь обработку ошибок и изменения Agent.swift`.
 

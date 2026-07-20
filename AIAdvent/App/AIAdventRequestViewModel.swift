@@ -203,7 +203,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 				selectedProvider = .ollama
 				ragMode = .developerAssistant
 			case .day32LocalPRReview:
-				selectedProvider = .ollama
+				selectedProvider = .openAI
 				ragMode = .pullRequestReview
 			case .openAI:
 				selectedProvider = .openAI

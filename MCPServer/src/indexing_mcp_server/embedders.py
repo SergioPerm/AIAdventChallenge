@@ -65,7 +65,9 @@ class OllamaEmbeddingProvider:
             try:
                 response = await self._client.post(
                     f"{self.base_url}/api/embed",
-                    json={"model": self.model_name, "input": texts, "truncate": False},
+                    # embeddinggemma has a finite context window. Truncation keeps a large
+                    # changed-files query usable instead of turning it into an HTTP 400.
+                    json={"model": self.model_name, "input": texts, "truncate": True},
                 )
                 response.raise_for_status()
                 embeddings = response.json().get("embeddings", [])
@@ -120,4 +122,3 @@ class DeterministicEmbeddingProvider:
 
     async def close(self) -> None:
         return None
-

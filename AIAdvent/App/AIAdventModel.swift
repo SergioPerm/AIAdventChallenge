@@ -90,7 +90,7 @@ enum ChatMode: String, CaseIterable, Codable, Identifiable {
 			case .day31DeveloperAssistant:
 				return "Day 31 — Developer Assistant"
 			case .day32LocalPRReview:
-				return "Day 32 — Local AI PR Review"
+				return "Day 32 — AI PR Review"
 			case .openAI:
 				return "OpenAI"
 		}

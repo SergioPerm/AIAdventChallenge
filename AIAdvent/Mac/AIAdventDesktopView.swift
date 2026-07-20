@@ -678,7 +678,7 @@ private extension AIAdventDesktopView {
 			: viewModel.selectedChatMode == .day31DeveloperAssistant
 			? "Day 31 — Developer Assistant"
 			: viewModel.selectedChatMode == .day32LocalPRReview
-			? "Day 32 — Local AI PR Review"
+			? "Day 32 — AI PR Review"
 			: viewModel.ragMode == .ollamaRAG
 			? viewModel.ragMode.title
 			: viewModel.selectedProvider == .ollama ? "Day 26 — Local LLM" : viewModel.ragMode.title

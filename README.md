@@ -24,15 +24,15 @@ cd MCPServer
 .venv/bin/uv run aiadvent-project-mcp
 ```
 
-## День 32 — Local AI PR Review
+## День 32 — AI PR Review
 
-В macOS-приложении появился режим **Day 32 — Local AI PR Review**. На
+В macOS-приложении появился режим **Day 32 — AI PR Review**. На
 локально checkout-нутой ветке PR команда `/review` запускает пайплайн:
 Project MCP получает branch, changed files и diff относительно `main`, после
 чего RAG добавляет индексированные `README.md`, `docs/` и исходный код.
-Локальная Ollama возвращает три части ревью: потенциальные баги,
-архитектурные проблемы и рекомендации. Ни API-ключ, ни GitHub Action для
-демонстрации не требуются.
+OpenAI-модель возвращает три части ревью: потенциальные баги, архитектурные
+проблемы и рекомендации. API key вводится в защищённое поле приложения и не
+попадает в репозиторий; GitHub Action для демонстрации не требуется.
 
 Подробности: [`DAY_32_AI_PR_REVIEW.md`](DAY_32_AI_PR_REVIEW.md),
 сценарий: [`DAY_32_AI_PR_REVIEW_SCREENCAST.md`](DAY_32_AI_PR_REVIEW_SCREENCAST.md).

@@ -29,7 +29,7 @@ enum RAGMode: String, CaseIterable, Codable, Identifiable, Sendable {
 			case .developerAssistant:
 				return "Developer Assistant"
 			case .pullRequestReview:
-				return "Local AI PR Review"
+				return "AI PR Review"
 		}
 	}
 

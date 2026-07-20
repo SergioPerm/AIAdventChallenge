@@ -23,6 +23,7 @@ struct GroundedRAGAnswer: Equatable, Sendable {
 
 	var renderedText: String {
 		guard !isRefusal else { return answer }
+		guard !citations.isEmpty else { return answer }
 		let sources = citations.map {
 			"- [\($0.label)] `\($0.source)` — раздел `\($0.section)`, chunk_id `\($0.chunkID)`"
 		}.joined(separator: "\n")
