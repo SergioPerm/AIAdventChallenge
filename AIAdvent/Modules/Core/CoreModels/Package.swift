@@ -6,6 +6,7 @@ let package = Package(
 	name: "CoreModels",
 	platforms: [
 		.iOS(.v16),
+		.macOS(.v13),
 	],
 	products: [
 		.library(

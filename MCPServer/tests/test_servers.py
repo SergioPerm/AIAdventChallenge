@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+import pytest
+
+from documents_mcp_server.server import mcp as documents_mcp
+from indexing_mcp_server.server import mcp as indexing_mcp
+from indexing_mcp_server.server import search_index
+from research_mcp_server.models import SearchResponse
+from research_mcp_server.server import mcp as research_mcp
+from research_mcp_server.server import search
+from project_mcp_server.server import mcp as project_mcp
+from workspace_mcp_server.server import mcp as workspace_mcp
+
+
+@pytest.mark.asyncio
+async def test_servers_register_independent_tool_sets() -> None:
+    research_tools = {tool.name: tool for tool in await research_mcp.list_tools()}
+    document_tools = {tool.name: tool for tool in await documents_mcp.list_tools()}
+    workspace_tools = {tool.name: tool for tool in await workspace_mcp.list_tools()}
+    indexing_tools = {tool.name: tool for tool in await indexing_mcp.list_tools()}
+    project_tools = {tool.name: tool for tool in await project_mcp.list_tools()}
+
+    assert set(research_tools) == {"search"}
+    assert set(document_tools) == {"summarize", "compare", "render_report"}
+    assert set(workspace_tools) == {"save_markdown", "read_file", "verify_file"}
+    assert set(indexing_tools) == {
+        "build_index",
+        "get_index_summary",
+        "inspect_chunks",
+        "list_index_sources",
+        "search_index",
+    }
+    assert set(project_tools) == {
+        "get_git_branch",
+        "get_pull_request_review_context",
+    }
+    assert set(research_tools["search"].inputSchema["required"]) == {"query"}
+    assert set(document_tools["compare"].inputSchema["required"]) == {"contents"}
+    assert set(document_tools["render_report"].inputSchema["required"]) == {"content"}
+    assert set(workspace_tools["save_markdown"].inputSchema["required"]) == {"content"}
+    assert set(workspace_tools["verify_file"].inputSchema["required"]) == {"filename"}
+    assert set(indexing_tools["build_index"].inputSchema["required"]) == {"corpus_root"}
+    assert set(indexing_tools["inspect_chunks"].inputSchema["required"]) == {"strategy"}
+    assert set(indexing_tools["search_index"].inputSchema["required"]) == {"question"}
+
+
+@pytest.mark.asyncio
+async def test_search_normalizes_arguments(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeSearchClient:
+        async def search(self, query: str, *, limit: int, language: str) -> SearchResponse:
+            captured.update(query=query, limit=limit, language=language)
+            return SearchResponse(query=query, language=language, result_count=0, results=[])
+
+    monkeypatch.setattr(
+        "research_mcp_server.server._search_client",
+        FakeSearchClient(),
+    )
+
+    result = await search("  Swift   Concurrency  ", limit=3, language="RU")
+
+    assert result.result_count == 0
+    assert captured == {"query": "Swift Concurrency", "limit": 3, "language": "ru"}
+
+
+@pytest.mark.asyncio
+async def test_search_rejects_invalid_language_before_network(monkeypatch) -> None:
+    class FailingClient:
+        async def search(self, *args, **kwargs):  # pragma: no cover
+            raise AssertionError("network must not be called")
+
+    monkeypatch.setattr(
+        "research_mcp_server.server._search_client",
+        FailingClient(),
+    )
+
+    with pytest.raises(ValueError, match="language code"):
+        await search("Swift", language="../en")
+
+
+@pytest.mark.asyncio
+async def test_index_search_rejects_whitespace_question_before_io() -> None:
+    with pytest.raises(ValueError, match="only whitespace"):
+        await search_index("   ")

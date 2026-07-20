@@ -1,0 +1,34 @@
+[
+  {
+    "query": "Где регистрируются адреса MCP-серверов macOS-приложения?",
+    "expected_source": "AIAdvent/Mac/AIAdventMacApp.swift"
+  },
+  {
+    "query": "Как qualified tool name связывается с сервером-владельцем?",
+    "expected_source": "AIAdvent/App/MCPToolService.swift"
+  },
+  {
+    "query": "Как агент выполняет последовательные MCP tool calls?",
+    "expected_source": "AIAdvent/App/Agent.swift"
+  },
+  {
+    "query": "Где описана схема слоёв памяти?",
+    "expected_source": "AIAdvent/App/MemoryModels.swift"
+  },
+  {
+    "query": "Где сохраняются memory entries?",
+    "expected_source": "AIAdvent/App/MemoryRepository.swift"
+  },
+  {
+    "query": "Как Python Research MCP выполняет Wikipedia search?",
+    "expected_source": "MCPServer/src/research_mcp_server/server.py"
+  },
+  {
+    "query": "Где macOS показывает настройки memory layers?",
+    "expected_source": "AIAdvent/Mac/AIAdventDesktopView.swift"
+  },
+  {
+    "query": "Где настраиваются Python package entry points?",
+    "expected_source": "MCPServer/pyproject.toml"
+  }
+]

@@ -1,0 +1,22 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    # No host port: Ollama is reachable only from the application container.
+
+  private-llm-service:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+    ports:
+      # Bind Caddy/Tailscale-facing service locally. Do not expose this on 0.0.0.0.
+      - "127.0.0.1:8088:8088"
+    depends_on:
+      - ollama
+
+volumes:
+  ollama:

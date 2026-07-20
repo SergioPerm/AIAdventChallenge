@@ -41,6 +41,26 @@
 		A1AD00012F00000000000031 /* TopAlignedLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000030 /* TopAlignedLabel.swift */; };
 		A1AD00012F00000000000033 /* View+If.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000032 /* View+If.swift */; };
 		A1AD00012F00000000000035 /* Storyboarded.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000034 /* Storyboarded.swift */; };
+		A1AD00012F00000000000041 /* ChatMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000040 /* ChatMessage.swift */; };
+		A1AD00012F0000000000004A /* ChatBranch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004C /* ChatBranch.swift */; };
+		A1AD00012F00000000000043 /* ChatHistoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000042 /* ChatHistoryRepository.swift */; };
+		A1AD00012F00000000000045 /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000044 /* Agent.swift */; };
+		A1AD00012F00000000000047 /* AIAdventModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000046 /* AIAdventModel.swift */; };
+		A1AD00012F00000000000049 /* ChatUsageMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000048 /* ChatUsageMetrics.swift */; };
+		A1AD00012F0000000000004E /* ProfileRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004D /* ProfileRepository.swift */; };
+		A1AD00012F00000000000050 /* TaskState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004F /* TaskState.swift */; };
+		A1AD00012F00000000000052 /* TaskStateRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000051 /* TaskStateRepository.swift */; };
+		A1AD00012F00000000000054 /* Invariant.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000053 /* Invariant.swift */; };
+		A1AD00012F00000000000056 /* InvariantRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000055 /* InvariantRepository.swift */; };
+		A1AD00012F00000000000058 /* MCPToolService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000057 /* MCPToolService.swift */; };
+		A1AD00012F0000000000005A /* RAGModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000059 /* RAGModels.swift */; };
+		A1AD00012F0000000000005C /* RAGSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005B /* RAGSettingsStore.swift */; };
+		A1AD00012F0000000000005E /* RAGQueryRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005D /* RAGQueryRewriter.swift */; };
+		A1AD00012F00000000000060 /* GroundedRAG.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005F /* GroundedRAG.swift */; };
+		A1AD00012F00000000000062 /* GroundedRAGAnswerGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000061 /* GroundedRAGAnswerGenerator.swift */; };
+		A1AD00012F00000000000064 /* ConversationTaskMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000063 /* ConversationTaskMemory.swift */; };
+		A1AD00012F00000000000066 /* ConversationTaskMemoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000065 /* ConversationTaskMemoryRepository.swift */; };
+		A1AD00012F00000000000068 /* ConversationTaskMemoryUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000067 /* ConversationTaskMemoryUpdater.swift */; };
 		B143CF972667A9CF0011AC35 /* NavigationBackButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */; };
 		B182BFEC2662AA62001AA997 /* DefaultRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEB2662AA62001AA997 /* DefaultRouter.swift */; };
 		B182BFEF2662AAD5001AA997 /* Coordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B182BFEE2662AAD5001AA997 /* Coordinator.swift */; };
@@ -50,6 +70,58 @@
 		B1F5406C26806C5100C48EFB /* AppDependency.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F5406B26806C5100C48EFB /* AppDependency.swift */; };
 		B1F5407F2680B50400C48EFB /* StorageDependency.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F5407E2680B50400C48EFB /* StorageDependency.swift */; };
 		B769A0261F3F3E4300A41080 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B769A0251F3F3E4300A41080 /* AppDelegate.swift */; };
+		C0DE00012F0000000000000D /* AIAdventMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000A /* AIAdventMacApp.swift */; };
+		C0DE00012F0000000000000E /* AIAdventDesktopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000B /* AIAdventDesktopView.swift */; };
+		C0DE00012F0000000000000F /* PlatformSwiftUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000C /* PlatformSwiftUI.swift */; };
+		C0DE00012F00000000000010 /* PlatformSwiftUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000000C /* PlatformSwiftUI.swift */; };
+		C0DE00012F00000000000011 /* AIAdventRequestViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000003 /* AIAdventRequestViewModel.swift */; };
+		C0DE00012F00000000000012 /* OpenAIResponseRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000005 /* OpenAIResponseRequest.swift */; };
+		C0DE00012F00000000000013 /* ChatMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000040 /* ChatMessage.swift */; };
+		C0DE00012F00000000000018 /* ChatBranch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004C /* ChatBranch.swift */; };
+		C0DE00012F00000000000014 /* ChatHistoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000042 /* ChatHistoryRepository.swift */; };
+		C0DE00012F00000000000015 /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000044 /* Agent.swift */; };
+		C0DE00012F00000000000016 /* AIAdventModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000046 /* AIAdventModel.swift */; };
+		C0DE00012F00000000000017 /* ChatUsageMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000048 /* ChatUsageMetrics.swift */; };
+		C0DE00012F00000000000024 /* MemoryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000020 /* MemoryModels.swift */; };
+		C0DE00012F00000000000025 /* MemoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000021 /* MemoryRepository.swift */; };
+		C0DE00012F00000000000026 /* PromptBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000022 /* PromptBuilder.swift */; };
+		C0DE00012F00000000000027 /* MemoryLayersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000023 /* MemoryLayersView.swift */; };
+		C0DE00012F00000000000028 /* MemoryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000020 /* MemoryModels.swift */; };
+		C0DE00012F00000000000029 /* MemoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000021 /* MemoryRepository.swift */; };
+		C0DE00012F0000000000002A /* PromptBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000022 /* PromptBuilder.swift */; };
+		C0DE00012F0000000000002B /* MemoryLayersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000023 /* MemoryLayersView.swift */; };
+		C0DE00012F0000000000002C /* ProfileRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004D /* ProfileRepository.swift */; };
+		C0DE00012F0000000000002D /* TaskState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000004F /* TaskState.swift */; };
+		C0DE00012F0000000000002E /* TaskStateRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000051 /* TaskStateRepository.swift */; };
+		C0DE00012F0000000000002F /* Invariant.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000053 /* Invariant.swift */; };
+		C0DE00012F00000000000030 /* InvariantRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000055 /* InvariantRepository.swift */; };
+		C0DE00012F00000000000019 /* NetworkClient in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001C /* NetworkClient */; };
+		C0DE00012F0000000000001A /* PersistentStore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001D /* PersistentStore */; };
+		C0DE00012F0000000000001B /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F0000000000001E /* GRDB */; };
+		C0DE00012F00000000000037 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00012F00000000000039 /* MCP */; };
+		C0DE00012F0000000000003A /* MCPClientService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000003B /* MCPClientService.swift */; };
+		C0DE00012F0000000000003C /* MCPToolService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000057 /* MCPToolService.swift */; };
+		C0DE00012F00000000000040 /* DocumentIndexModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000043 /* DocumentIndexModels.swift */; };
+		C0DE00012F00000000000041 /* DocumentIndexClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000044 /* DocumentIndexClient.swift */; };
+		C0DE00012F00000000000042 /* DocumentIndexView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000045 /* DocumentIndexView.swift */; };
+		C0DE00012F00000000000046 /* DocumentIndexSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000047 /* DocumentIndexSettingsStore.swift */; };
+		C0DE00012F00000000000048 /* RAGModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000059 /* RAGModels.swift */; };
+		C0DE00012F00000000000049 /* RAGSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005B /* RAGSettingsStore.swift */; };
+		C0DE00012F0000000000004B /* RAGRetrievalClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000004A /* RAGRetrievalClient.swift */; };
+		C0DE00012F0000000000004D /* RAGEvaluationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000004C /* RAGEvaluationModels.swift */; };
+		C0DE00012F0000000000004F /* RAGEvaluationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000004E /* RAGEvaluationViewModel.swift */; };
+		C0DE00012F00000000000051 /* RAGEvaluationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000050 /* RAGEvaluationView.swift */; };
+		C0DE00012F00000000000052 /* RAGQueryRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005D /* RAGQueryRewriter.swift */; };
+		C0DE00012F00000000000054 /* RerankingEvaluationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000053 /* RerankingEvaluationModels.swift */; };
+		C0DE00012F00000000000056 /* RerankingEvaluationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000055 /* RerankingEvaluationViewModel.swift */; };
+		C0DE00012F00000000000058 /* RerankingEvaluationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000057 /* RerankingEvaluationView.swift */; };
+		C0DE00012F0000000000005A /* GroundedRAG.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F0000000000005F /* GroundedRAG.swift */; };
+		C0DE00012F0000000000005C /* CitationEvaluationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F0000000000005B /* CitationEvaluationView.swift */; };
+		C0DE00012F0000000000005D /* GroundedRAGAnswerGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000061 /* GroundedRAGAnswerGenerator.swift */; };
+		C0DE00012F0000000000005E /* ConversationTaskMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000063 /* ConversationTaskMemory.swift */; };
+		C0DE00012F0000000000005F /* ConversationTaskMemoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000065 /* ConversationTaskMemoryRepository.swift */; };
+		C0DE00012F00000000000060 /* ConversationTaskMemoryUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AD00012F00000000000067 /* ConversationTaskMemoryUpdater.swift */; };
+		C0DE00012F00000000000062 /* MemoryChatEvaluationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00012F00000000000061 /* MemoryChatEvaluationView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -112,6 +184,26 @@
 		A1AD00012F00000000000030 /* TopAlignedLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopAlignedLabel.swift; sourceTree = "<group>"; };
 		A1AD00012F00000000000032 /* View+If.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "View+If.swift"; sourceTree = "<group>"; };
 		A1AD00012F00000000000034 /* Storyboarded.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Storyboarded.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000040 /* ChatMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMessage.swift; sourceTree = "<group>"; };
+		A1AD00012F0000000000004C /* ChatBranch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatBranch.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000042 /* ChatHistoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHistoryRepository.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000044 /* Agent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agent.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000046 /* AIAdventModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventModel.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000048 /* ChatUsageMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatUsageMetrics.swift; sourceTree = "<group>"; };
+		A1AD00012F0000000000004D /* ProfileRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileRepository.swift; sourceTree = "<group>"; };
+		A1AD00012F0000000000004F /* TaskState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskState.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000051 /* TaskStateRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStateRepository.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000053 /* Invariant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Invariant.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000055 /* InvariantRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvariantRepository.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000057 /* MCPToolService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPToolService.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000059 /* RAGModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGModels.swift; sourceTree = "<group>"; };
+		A1AD00012F0000000000005B /* RAGSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGSettingsStore.swift; sourceTree = "<group>"; };
+		A1AD00012F0000000000005D /* RAGQueryRewriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGQueryRewriter.swift; sourceTree = "<group>"; };
+		A1AD00012F0000000000005F /* GroundedRAG.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroundedRAG.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000061 /* GroundedRAGAnswerGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroundedRAGAnswerGenerator.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000063 /* ConversationTaskMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationTaskMemory.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000065 /* ConversationTaskMemoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationTaskMemoryRepository.swift; sourceTree = "<group>"; };
+		A1AD00012F00000000000067 /* ConversationTaskMemoryUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationTaskMemoryUpdater.swift; sourceTree = "<group>"; };
 		B143CF962667A9CF0011AC35 /* NavigationBackButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBackButton.swift; sourceTree = "<group>"; };
 		B143CF982667AAE20011AC35 /* UIImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIImage.swift; sourceTree = "<group>"; };
 		B163FEFC2681C42400FF3A40 /* Array.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Array.swift; sourceTree = "<group>"; };
@@ -129,6 +221,28 @@
 		B769A0221F3F3E4300A41080 /* AIAdvent.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AIAdvent.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B769A0251F3F3E4300A41080 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		B769A0311F3F3E4300A41080 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C0DE00012F00000000000001 /* AIAdventMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AIAdventMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE00012F0000000000000A /* AIAdventMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventMacApp.swift; sourceTree = "<group>"; };
+		C0DE00012F0000000000000B /* AIAdventDesktopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdventDesktopView.swift; sourceTree = "<group>"; };
+		C0DE00012F0000000000000C /* PlatformSwiftUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformSwiftUI.swift; sourceTree = "<group>"; };
+		C0DE00012F0000000000003B /* MCPClientService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPClientService.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000043 /* DocumentIndexModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentIndexModels.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000044 /* DocumentIndexClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentIndexClient.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000045 /* DocumentIndexView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentIndexView.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000047 /* DocumentIndexSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentIndexSettingsStore.swift; sourceTree = "<group>"; };
+		C0DE00012F0000000000004A /* RAGRetrievalClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGRetrievalClient.swift; sourceTree = "<group>"; };
+		C0DE00012F0000000000004C /* RAGEvaluationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGEvaluationModels.swift; sourceTree = "<group>"; };
+		C0DE00012F0000000000004E /* RAGEvaluationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGEvaluationViewModel.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000050 /* RAGEvaluationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAGEvaluationView.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000053 /* RerankingEvaluationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RerankingEvaluationModels.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000055 /* RerankingEvaluationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RerankingEvaluationViewModel.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000057 /* RerankingEvaluationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RerankingEvaluationView.swift; sourceTree = "<group>"; };
+		C0DE00012F0000000000005B /* CitationEvaluationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitationEvaluationView.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000061 /* MemoryChatEvaluationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryChatEvaluationView.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000020 /* MemoryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryModels.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000021 /* MemoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryRepository.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000022 /* PromptBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptBuilder.swift; sourceTree = "<group>"; };
+		C0DE00012F00000000000023 /* MemoryLayersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryLayersView.swift; sourceTree = "<group>"; };
 		D7C6E9B921EE67D700AB5ED9 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -138,6 +252,17 @@
 			buildActionMask = 2147483647;
 			files = (
 				8B6EA3BF2DAD68F2008BBDE5 /* Dependencies in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00012F00000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0DE00012F00000000000037 /* MCP in Frameworks */,
+				C0DE00012F00000000000019 /* NetworkClient in Frameworks */,
+				C0DE00012F0000000000001A /* PersistentStore in Frameworks */,
+				C0DE00012F0000000000001B /* GRDB in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -308,7 +433,32 @@
 				A1AD00012F00000000000001 /* AIAdventRequestView.swift */,
 				A1AD00012F00000000000003 /* AIAdventRequestViewModel.swift */,
 				A1AD00012F00000000000005 /* OpenAIResponseRequest.swift */,
+				A1AD00012F00000000000040 /* ChatMessage.swift */,
+				A1AD00012F0000000000004C /* ChatBranch.swift */,
+				A1AD00012F00000000000042 /* ChatHistoryRepository.swift */,
+				A1AD00012F00000000000044 /* Agent.swift */,
+				A1AD00012F00000000000046 /* AIAdventModel.swift */,
+				A1AD00012F00000000000048 /* ChatUsageMetrics.swift */,
+				C0DE00012F00000000000020 /* MemoryModels.swift */,
+				C0DE00012F00000000000021 /* MemoryRepository.swift */,
+				A1AD00012F0000000000004D /* ProfileRepository.swift */,
+				A1AD00012F0000000000004F /* TaskState.swift */,
+				A1AD00012F00000000000051 /* TaskStateRepository.swift */,
+				A1AD00012F00000000000053 /* Invariant.swift */,
+				A1AD00012F00000000000055 /* InvariantRepository.swift */,
+				A1AD00012F00000000000057 /* MCPToolService.swift */,
+				A1AD00012F00000000000059 /* RAGModels.swift */,
+				A1AD00012F0000000000005B /* RAGSettingsStore.swift */,
+				A1AD00012F0000000000005D /* RAGQueryRewriter.swift */,
+				A1AD00012F0000000000005F /* GroundedRAG.swift */,
+				A1AD00012F00000000000061 /* GroundedRAGAnswerGenerator.swift */,
+				A1AD00012F00000000000063 /* ConversationTaskMemory.swift */,
+				A1AD00012F00000000000065 /* ConversationTaskMemoryRepository.swift */,
+				A1AD00012F00000000000067 /* ConversationTaskMemoryUpdater.swift */,
+				C0DE00012F00000000000022 /* PromptBuilder.swift */,
+				C0DE00012F00000000000023 /* MemoryLayersView.swift */,
 				A1AD00012F00000000000007 /* ResponseView.swift */,
+				C0DE00012F0000000000000C /* PlatformSwiftUI.swift */,
 				B769A0251F3F3E4300A41080 /* AppDelegate.swift */,
 				8BF478C52D1D7726009C3AC2 /* PrivacyInfo.xcprivacy */,
 			);
@@ -338,6 +488,7 @@
 			isa = PBXGroup;
 			children = (
 				B769A0221F3F3E4300A41080 /* AIAdvent.app */,
+				C0DE00012F00000000000001 /* AIAdventMac.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -349,11 +500,35 @@
 				8B03D6702D2172ED0097C93B /* Modules */,
 				8B6EFE122D05EA4000C80904 /* Utils */,
 				B1F5406926806C0B00C48EFB /* App */,
+				C0DE00012F00000000000009 /* Mac */,
 				B18BB8892664FBC20014D760 /* Common */,
 				B182BFE82662A9F4001AA997 /* Coordinators */,
 				B18BB87C2664D9180014D760 /* Extensions */,
 			);
 			path = AIAdvent;
+			sourceTree = "<group>";
+		};
+		C0DE00012F00000000000009 /* Mac */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE00012F0000000000000A /* AIAdventMacApp.swift */,
+				C0DE00012F0000000000000B /* AIAdventDesktopView.swift */,
+				C0DE00012F0000000000003B /* MCPClientService.swift */,
+				C0DE00012F00000000000043 /* DocumentIndexModels.swift */,
+				C0DE00012F00000000000044 /* DocumentIndexClient.swift */,
+				C0DE00012F00000000000045 /* DocumentIndexView.swift */,
+				C0DE00012F00000000000047 /* DocumentIndexSettingsStore.swift */,
+				C0DE00012F0000000000004A /* RAGRetrievalClient.swift */,
+				C0DE00012F0000000000004C /* RAGEvaluationModels.swift */,
+				C0DE00012F0000000000004E /* RAGEvaluationViewModel.swift */,
+				C0DE00012F00000000000050 /* RAGEvaluationView.swift */,
+				C0DE00012F00000000000053 /* RerankingEvaluationModels.swift */,
+				C0DE00012F00000000000055 /* RerankingEvaluationViewModel.swift */,
+				C0DE00012F00000000000057 /* RerankingEvaluationView.swift */,
+				C0DE00012F0000000000005B /* CitationEvaluationView.swift */,
+				C0DE00012F00000000000061 /* MemoryChatEvaluationView.swift */,
+			);
+			path = Mac;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -381,6 +556,29 @@
 			productReference = B769A0221F3F3E4300A41080 /* AIAdvent.app */;
 			productType = "com.apple.product-type.application";
 		};
+		C0DE00012F00000000000005 /* AIAdventMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE00012F00000000000006 /* Build configuration list for PBXNativeTarget "AIAdventMac" */;
+			buildPhases = (
+				C0DE00012F00000000000002 /* Sources */,
+				C0DE00012F00000000000003 /* Frameworks */,
+				C0DE00012F00000000000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AIAdventMac;
+			packageProductDependencies = (
+				C0DE00012F0000000000001C /* NetworkClient */,
+				C0DE00012F0000000000001D /* PersistentStore */,
+				C0DE00012F0000000000001E /* GRDB */,
+				C0DE00012F00000000000039 /* MCP */,
+			);
+			productName = AIAdventMac;
+			productReference = C0DE00012F00000000000001 /* AIAdventMac.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -403,6 +601,9 @@
 								enabled = 1;
 							};
 						};
+					};
+					C0DE00012F00000000000005 = {
+						CreatedOnToolsVersion = 26.5;
 					};
 				};
 			};
@@ -431,12 +632,14 @@
 			);
 			mainGroup = B769A0191F3F3E4300A41080;
 			packageReferences = (
+				C0DE00012F00000000000038 /* XCRemoteSwiftPackageReference "swift-sdk" */,
 			);
 			productRefGroup = B769A0231F3F3E4300A41080 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				B769A0211F3F3E4300A41080 /* AIAdvent */,
+				C0DE00012F00000000000005 /* AIAdventMac */,
 			);
 		};
 /* End PBXProject section */
@@ -447,6 +650,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				8BF478C62D1D7726009C3AC2 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00012F00000000000004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -464,6 +674,31 @@
 				A1AD00012F00000000000002 /* AIAdventRequestView.swift in Sources */,
 				A1AD00012F00000000000004 /* AIAdventRequestViewModel.swift in Sources */,
 				A1AD00012F00000000000006 /* OpenAIResponseRequest.swift in Sources */,
+				A1AD00012F00000000000041 /* ChatMessage.swift in Sources */,
+				A1AD00012F0000000000004A /* ChatBranch.swift in Sources */,
+				A1AD00012F00000000000043 /* ChatHistoryRepository.swift in Sources */,
+				A1AD00012F00000000000045 /* Agent.swift in Sources */,
+				A1AD00012F00000000000047 /* AIAdventModel.swift in Sources */,
+				A1AD00012F00000000000049 /* ChatUsageMetrics.swift in Sources */,
+				C0DE00012F00000000000024 /* MemoryModels.swift in Sources */,
+				C0DE00012F00000000000025 /* MemoryRepository.swift in Sources */,
+				A1AD00012F0000000000004E /* ProfileRepository.swift in Sources */,
+				A1AD00012F00000000000050 /* TaskState.swift in Sources */,
+				A1AD00012F00000000000052 /* TaskStateRepository.swift in Sources */,
+				A1AD00012F00000000000054 /* Invariant.swift in Sources */,
+				A1AD00012F00000000000056 /* InvariantRepository.swift in Sources */,
+				A1AD00012F00000000000058 /* MCPToolService.swift in Sources */,
+				A1AD00012F0000000000005A /* RAGModels.swift in Sources */,
+				A1AD00012F0000000000005C /* RAGSettingsStore.swift in Sources */,
+				A1AD00012F0000000000005E /* RAGQueryRewriter.swift in Sources */,
+				A1AD00012F00000000000060 /* GroundedRAG.swift in Sources */,
+				A1AD00012F00000000000062 /* GroundedRAGAnswerGenerator.swift in Sources */,
+				A1AD00012F00000000000064 /* ConversationTaskMemory.swift in Sources */,
+				A1AD00012F00000000000066 /* ConversationTaskMemoryRepository.swift in Sources */,
+				A1AD00012F00000000000068 /* ConversationTaskMemoryUpdater.swift in Sources */,
+				C0DE00012F00000000000026 /* PromptBuilder.swift in Sources */,
+				C0DE00012F00000000000027 /* MemoryLayersView.swift in Sources */,
+				C0DE00012F0000000000000F /* PlatformSwiftUI.swift in Sources */,
 				A1AD00012F00000000000008 /* ResponseView.swift in Sources */,
 				A1AD00012F0000000000000A /* PresentableHostingVC.swift in Sources */,
 				A1AD00012F0000000000000C /* UIImage.swift in Sources */,
@@ -498,6 +733,56 @@
 				B143CF972667A9CF0011AC35 /* NavigationBackButton.swift in Sources */,
 				B18BB87E2664D9290014D760 /* UIViewController.swift in Sources */,
 				8BD92F362D181E3300F65BE4 /* UINavigationController+Completion.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00012F00000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0DE00012F0000000000000D /* AIAdventMacApp.swift in Sources */,
+				C0DE00012F0000000000000E /* AIAdventDesktopView.swift in Sources */,
+				C0DE00012F0000000000003A /* MCPClientService.swift in Sources */,
+				C0DE00012F0000000000003C /* MCPToolService.swift in Sources */,
+				C0DE00012F00000000000040 /* DocumentIndexModels.swift in Sources */,
+				C0DE00012F00000000000041 /* DocumentIndexClient.swift in Sources */,
+				C0DE00012F00000000000042 /* DocumentIndexView.swift in Sources */,
+				C0DE00012F00000000000046 /* DocumentIndexSettingsStore.swift in Sources */,
+				C0DE00012F00000000000048 /* RAGModels.swift in Sources */,
+				C0DE00012F00000000000049 /* RAGSettingsStore.swift in Sources */,
+				C0DE00012F0000000000004B /* RAGRetrievalClient.swift in Sources */,
+				C0DE00012F0000000000004D /* RAGEvaluationModels.swift in Sources */,
+				C0DE00012F0000000000004F /* RAGEvaluationViewModel.swift in Sources */,
+				C0DE00012F00000000000051 /* RAGEvaluationView.swift in Sources */,
+				C0DE00012F00000000000052 /* RAGQueryRewriter.swift in Sources */,
+				C0DE00012F00000000000054 /* RerankingEvaluationModels.swift in Sources */,
+				C0DE00012F00000000000056 /* RerankingEvaluationViewModel.swift in Sources */,
+				C0DE00012F00000000000058 /* RerankingEvaluationView.swift in Sources */,
+				C0DE00012F0000000000005A /* GroundedRAG.swift in Sources */,
+				C0DE00012F0000000000005C /* CitationEvaluationView.swift in Sources */,
+				C0DE00012F0000000000005D /* GroundedRAGAnswerGenerator.swift in Sources */,
+				C0DE00012F0000000000005E /* ConversationTaskMemory.swift in Sources */,
+				C0DE00012F0000000000005F /* ConversationTaskMemoryRepository.swift in Sources */,
+				C0DE00012F00000000000060 /* ConversationTaskMemoryUpdater.swift in Sources */,
+				C0DE00012F00000000000062 /* MemoryChatEvaluationView.swift in Sources */,
+				C0DE00012F00000000000010 /* PlatformSwiftUI.swift in Sources */,
+				C0DE00012F00000000000011 /* AIAdventRequestViewModel.swift in Sources */,
+				C0DE00012F00000000000012 /* OpenAIResponseRequest.swift in Sources */,
+				C0DE00012F00000000000013 /* ChatMessage.swift in Sources */,
+				C0DE00012F00000000000018 /* ChatBranch.swift in Sources */,
+				C0DE00012F00000000000014 /* ChatHistoryRepository.swift in Sources */,
+				C0DE00012F00000000000015 /* Agent.swift in Sources */,
+				C0DE00012F00000000000016 /* AIAdventModel.swift in Sources */,
+				C0DE00012F00000000000017 /* ChatUsageMetrics.swift in Sources */,
+				C0DE00012F00000000000028 /* MemoryModels.swift in Sources */,
+				C0DE00012F00000000000029 /* MemoryRepository.swift in Sources */,
+				C0DE00012F0000000000002C /* ProfileRepository.swift in Sources */,
+				C0DE00012F0000000000002D /* TaskState.swift in Sources */,
+				C0DE00012F0000000000002E /* TaskStateRepository.swift in Sources */,
+				C0DE00012F0000000000002F /* Invariant.swift in Sources */,
+				C0DE00012F00000000000030 /* InvariantRepository.swift in Sources */,
+				C0DE00012F0000000000002A /* PromptBuilder.swift in Sources */,
+				C0DE00012F0000000000002B /* MemoryLayersView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -628,10 +913,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = DUBTL9M98H;
 				INFOPLIST_FILE = AIAdvent/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AIAdvent;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
@@ -653,9 +938,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = DUBTL9M98H;
 				INFOPLIST_FILE = AIAdvent/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AIAdvent;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
@@ -669,6 +954,58 @@
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C0DE00012F00000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = DUBTL9M98H;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = AIAdvent;
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Sergio Lechini. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sergiolechini.aiadvent.mac;
+				PRODUCT_NAME = AIAdventMac;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C0DE00012F00000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = DUBTL9M98H;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = AIAdvent;
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Sergio Lechini. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sergiolechini.aiadvent.mac;
+				PRODUCT_NAME = AIAdventMac;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
 		};
@@ -693,12 +1030,49 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		C0DE00012F00000000000006 /* Build configuration list for PBXNativeTarget "AIAdventMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE00012F00000000000007 /* Debug */,
+				C0DE00012F00000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		C0DE00012F00000000000038 /* XCRemoteSwiftPackageReference "swift-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/modelcontextprotocol/swift-sdk.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.12.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		8B6EA3BE2DAD68F2008BBDE5 /* Dependencies */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Dependencies;
+		};
+		C0DE00012F0000000000001C /* NetworkClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NetworkClient;
+		};
+		C0DE00012F0000000000001D /* PersistentStore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PersistentStore;
+		};
+		C0DE00012F0000000000001E /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GRDB;
+		};
+		C0DE00012F00000000000039 /* MCP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00012F00000000000038 /* XCRemoteSwiftPackageReference "swift-sdk" */;
+			productName = MCP;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.aiadvent.private-llm</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>/Users/sergiolechini/Library/Application Support/AIAdventPrivateLLMService/scripts/run-local.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/sergiolechini/Library/Application Support/AIAdventPrivateLLMService</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/aiadvent-private-llm.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/aiadvent-private-llm-error.log</string>
+</dict>
+</plist>
