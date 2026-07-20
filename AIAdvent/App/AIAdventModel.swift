@@ -74,6 +74,7 @@ enum ChatMode: String, CaseIterable, Codable, Identifiable {
 	case day28OllamaRAG
 	case day29OptimizedLocalLLM
 	case day31DeveloperAssistant
+	case day32LocalPRReview
 	case openAI
 
 	var id: String { rawValue }
@@ -88,6 +89,8 @@ enum ChatMode: String, CaseIterable, Codable, Identifiable {
 				return "Day 29 — Optimized Local LLM"
 			case .day31DeveloperAssistant:
 				return "Day 31 — Developer Assistant"
+			case .day32LocalPRReview:
+				return "Day 32 — Local AI PR Review"
 			case .openAI:
 				return "OpenAI"
 		}

@@ -30,7 +30,10 @@ async def test_servers_register_independent_tool_sets() -> None:
         "list_index_sources",
         "search_index",
     }
-    assert set(project_tools) == {"get_git_branch"}
+    assert set(project_tools) == {
+        "get_git_branch",
+        "get_pull_request_review_context",
+    }
     assert set(research_tools["search"].inputSchema["required"]) == {"query"}
     assert set(document_tools["compare"].inputSchema["required"]) == {"contents"}
     assert set(document_tools["render_report"].inputSchema["required"]) == {"content"}

@@ -160,7 +160,7 @@ async def main() -> None:
             raise AssertionError("Indexing MCP returned no RAG retrieval hits")
         if retrieval["top_k"] != 4:
             raise AssertionError("Indexing MCP did not preserve the requested top-k")
-    enhanced_retrieval = await call_tool(
+        enhanced_retrieval = await call_tool(
             ENDPOINTS["indexing"],
             "search_index",
             {

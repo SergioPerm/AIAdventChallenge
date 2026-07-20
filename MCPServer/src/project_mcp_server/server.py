@@ -7,7 +7,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
-from .models import GitBranchResponse
+from .models import GitBranchResponse, PullRequestReviewContextResponse
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +63,80 @@ async def get_git_branch() -> GitBranchResponse:
 
     logger.info("MCP tool get_git_branch: root=%s branch=%s", root, branch)
     return GitBranchResponse(root=str(root), branch=branch)
+
+
+def _run_git(root: Path, arguments: list[str]) -> str:
+    completed = subprocess.run(
+        ["git", "-C", str(root), *arguments],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    if completed.returncode != 0:
+        details = completed.stderr.strip() or "Git command failed."
+        raise RuntimeError(f"Unable to read review context for {root}: {details}")
+    return completed.stdout
+
+
+def _resolve_base_ref(root: Path) -> str:
+    for candidate in ("origin/main", "main", "origin/master", "master"):
+        completed = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--verify", "--quiet", candidate],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if completed.returncode == 0:
+            return candidate
+    raise RuntimeError(
+        "Unable to find a base branch. Fetch origin/main or create a local main branch first."
+    )
+
+
+@mcp.tool(
+    name="get_pull_request_review_context",
+    description=(
+        "Return the current branch's changed files and unified diff against the local main base. "
+        "Read-only: use it to prepare a local AI review; it never executes changed code."
+    ),
+)
+async def get_pull_request_review_context() -> PullRequestReviewContextResponse:
+    root = _project_root()
+    if not root.is_dir():
+        raise ValueError(f"Configured project root does not exist: {root}")
+
+    branch = _run_git(root, ["branch", "--show-current"]).strip()
+    if not branch:
+        raise RuntimeError(f"Repository at {root} is in detached HEAD state.")
+    base_ref = _resolve_base_ref(root)
+    merge_base = _run_git(root, ["merge-base", "HEAD", base_ref]).strip()
+    changed_files = [
+        path for path in _run_git(root, ["diff", "--name-only", merge_base, "HEAD"]).splitlines() if path
+    ]
+    diff = _run_git(root, ["diff", "--find-renames", "--unified=30", merge_base, "HEAD"])
+    # Keep the local model responsive while still reporting that the review saw a truncated diff.
+    maximum_diff_characters = 18_000
+    diff_truncated = len(diff) > maximum_diff_characters
+    if diff_truncated:
+        diff = diff[:maximum_diff_characters] + "\n\n[diff truncated by Project MCP]"
+
+    logger.info(
+        "MCP tool get_pull_request_review_context: root=%s branch=%s files=%d truncated=%s",
+        root,
+        branch,
+        len(changed_files),
+        diff_truncated,
+    )
+    return PullRequestReviewContextResponse(
+        root=str(root),
+        branch=branch,
+        base_ref=base_ref,
+        changed_files=changed_files,
+        diff=diff,
+        diff_truncated=diff_truncated,
+    )
 
 
 application = mcp.streamable_http_app()

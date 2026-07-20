@@ -657,6 +657,9 @@ private extension AIAdventDesktopView {
 		if viewModel.selectedChatMode == .day31DeveloperAssistant {
 			return [.developerAssistant]
 		}
+		if viewModel.selectedChatMode == .day32LocalPRReview {
+			return [.pullRequestReview]
+		}
 
 		return viewModel.selectedProvider == .ollama
 			? [.withoutRAG]
@@ -674,6 +677,8 @@ private extension AIAdventDesktopView {
 			? "Day 29 — Optimized Local LLM"
 			: viewModel.selectedChatMode == .day31DeveloperAssistant
 			? "Day 31 — Developer Assistant"
+			: viewModel.selectedChatMode == .day32LocalPRReview
+			? "Day 32 — Local AI PR Review"
 			: viewModel.ragMode == .ollamaRAG
 			? viewModel.ragMode.title
 			: viewModel.selectedProvider == .ollama ? "Day 26 — Local LLM" : viewModel.ragMode.title
