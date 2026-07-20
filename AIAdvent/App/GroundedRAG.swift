@@ -123,11 +123,49 @@ private extension GroundedRAGValidator {
 		guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}") else {
 			throw GroundedRAGError.invalidJSON
 		}
+		let payloadText = String(text[start...end])
 		do {
-			return try JSONDecoder().decode(Payload.self, from: Data(text[start...end].utf8))
+			return try JSONDecoder().decode(Payload.self, from: Data(payloadText.utf8))
 		} catch {
-			throw GroundedRAGError.invalidJSON
+			let repaired = escapeControlCharactersInsideStrings(in: payloadText)
+			guard repaired != payloadText,
+				let payload = try? JSONDecoder().decode(Payload.self, from: Data(repaired.utf8))
+			else {
+				throw GroundedRAGError.invalidJSON
+			}
+			return payload
 		}
+	}
+
+	static func escapeControlCharactersInsideStrings(in text: String) -> String {
+		var result = ""
+		var isInsideString = false
+		var isEscaped = false
+
+		for scalar in text.unicodeScalars {
+			switch scalar.value {
+				case 0x5C: // \\
+					result.append(contentsOf: String(scalar))
+					if isInsideString { isEscaped.toggle() }
+				case 0x22: // "
+					result.append(contentsOf: String(scalar))
+					if !isEscaped { isInsideString.toggle() }
+					isEscaped = false
+				case 0x0A where isInsideString:
+					result.append(contentsOf: "\\n")
+					isEscaped = false
+				case 0x0D where isInsideString:
+					result.append(contentsOf: "\\r")
+					isEscaped = false
+				case 0x09 where isInsideString:
+					result.append(contentsOf: "\\t")
+					isEscaped = false
+				default:
+					result.append(contentsOf: String(scalar))
+					isEscaped = false
+			}
+		}
+		return result
 	}
 
 	static func normalizeLabel(_ value: String) -> String {

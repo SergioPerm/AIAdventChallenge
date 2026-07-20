@@ -14,6 +14,7 @@ ENDPOINTS = {
     "documents": "http://127.0.0.1:8001/mcp",
     "workspace": "http://127.0.0.1:8002/mcp",
     "indexing": "http://127.0.0.1:8003/mcp",
+    "project": "http://127.0.0.1:8004/mcp",
 }
 T = TypeVar("T")
 
@@ -70,6 +71,7 @@ async def main() -> None:
             "list_index_sources",
             "search_index",
         ],
+        "project": ["get_git_branch"],
     }
     if tool_sets != expected_tool_sets:
         raise AssertionError(f"Unexpected MCP tool sets: {tool_sets}")
@@ -158,7 +160,7 @@ async def main() -> None:
             raise AssertionError("Indexing MCP returned no RAG retrieval hits")
         if retrieval["top_k"] != 4:
             raise AssertionError("Indexing MCP did not preserve the requested top-k")
-        enhanced_retrieval = await call_tool(
+    enhanced_retrieval = await call_tool(
             ENDPOINTS["indexing"],
             "search_index",
             {
@@ -179,6 +181,13 @@ async def main() -> None:
             raise AssertionError("Enhanced retrieval returned inconsistent filter counts")
         if any("similarity_score" not in hit or "lexical_score" not in hit for hit in enhanced_retrieval["hits"]):
             raise AssertionError("Enhanced retrieval omitted score trace fields")
+        git_branch = await call_tool(
+            ENDPOINTS["project"],
+            "get_git_branch",
+            {},
+        )
+        if not git_branch.get("branch"):
+            raise AssertionError("Project MCP returned an empty Git branch")
 
         print(
             json.dumps(
@@ -196,6 +205,7 @@ async def main() -> None:
                         "indexing/list_index_sources",
                         "indexing/search_index",
                         "indexing/search_index (enhanced)",
+                        "project/get_git_branch",
                     ],
                     "filename": saved["filename"],
                     "bytes": saved["bytes_written"],

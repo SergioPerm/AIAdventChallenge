@@ -222,7 +222,7 @@ private extension AIAdventRequestView {
 
 	var inputBar: some View {
 		HStack(alignment: .bottom, spacing: 10) {
-			TextField("Message", text: $viewModel.inputText)
+			TextField("Message or /help <project question>", text: $viewModel.inputText)
 				.textFieldStyle(.plain)
 				.padding(.horizontal, 12)
 				.frame(height: 40)

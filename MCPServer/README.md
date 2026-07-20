@@ -1,6 +1,6 @@
 # AIAdvent MCP Orchestration and Document Indexing
 
-Four independent FastMCP servers used by AIAdventMac:
+Five independent FastMCP servers used by AIAdventMac:
 
 ```text
 OpenAI model
@@ -10,6 +10,7 @@ MultiMCPToolService
     ├── Documents MCP :8001
     ├── Workspace MCP :8002
     └── Indexing MCP  :8003
+    └── Project MCP   :8004
 ```
 
 The model chooses tools and their order. Swift only discovers tools, qualifies their names, routes calls to the owning server, and returns results to the model. The Python servers do not call each other and do not contain a hard-coded workflow.
@@ -46,6 +47,8 @@ RESEARCH_MCP_PORT=8000
 DOCUMENTS_MCP_PORT=8001
 WORKSPACE_MCP_PORT=8002
 INDEXING_MCP_PORT=8003
+PROJECT_MCP_PORT=8004
+PROJECT_MCP_ROOT=/Users/sergiolechini/Documents/iOS/Projects/AIAdventProject
 OLLAMA_BASE_URL=http://127.0.0.1:11434
 WIKIPEDIA_HTTP_TIMEOUT_SECONDS=15
 MCP_OUTPUT_DIR=./output
@@ -82,6 +85,12 @@ Indexing MCP:
 .venv/bin/uv run aiadvent-indexing-mcp
 ```
 
+Project MCP (Day 31):
+
+```bash
+.venv/bin/uv run aiadvent-project-mcp
+```
+
 Endpoints:
 
 | Server | Endpoint | Native tools |
@@ -90,6 +99,7 @@ Endpoints:
 | Documents MCP | `http://127.0.0.1:8001/mcp` | `summarize`, `compare`, `render_report` |
 | Workspace MCP | `http://127.0.0.1:8002/mcp` | `save_markdown`, `read_file`, `verify_file` |
 | Indexing MCP | `http://127.0.0.1:8003/mcp` | `build_index`, `get_index_summary`, `inspect_chunks`, `list_index_sources`, `search_index` |
+| Project MCP | `http://127.0.0.1:8004/mcp` | `get_git_branch` |
 
 ## Day 21 document indexing
 

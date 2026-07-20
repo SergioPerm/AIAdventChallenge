@@ -113,6 +113,16 @@ private enum MCPToolRouterSmoke {
 		)
 		precondition(researchCalls.isEmpty)
 
+		let projectOnlyTools = try await service.availableTools(forServerID: "workspace")
+		precondition(projectOnlyTools.map(\.name) == ["workspace__save_markdown"])
+		let workspaceRoute = await service.route(for: "workspace__save_markdown")
+		precondition(
+			workspaceRoute == MCPToolRoute(
+				serverID: "workspace",
+				nativeToolName: "save_markdown"
+			)
+		)
+
 		do {
 			_ = try await service.callTool(name: "unknown__tool", argumentsJSON: "{}")
 			preconditionFailure("Unknown qualified tool must fail before a client call")

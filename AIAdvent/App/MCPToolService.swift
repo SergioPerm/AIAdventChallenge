@@ -91,6 +91,7 @@ struct MCPToolExecutionEvent: Identifiable, Equatable, Sendable {
 
 protocol MCPToolServicing: Sendable {
 	func availableTools() async throws -> [AgentTool]
+	func availableTools(forServerID serverID: String) async throws -> [AgentTool]
 	func route(for qualifiedToolName: String) async -> MCPToolRoute?
 	func callTool(name: String, argumentsJSON: String) async throws -> String
 	func disconnect() async
@@ -157,11 +158,24 @@ actor MultiMCPToolService: MCPToolServicing {
 	}
 
 	func availableTools() async throws -> [AgentTool] {
+		try await discoverTools(for: configurations)
+	}
+
+	func availableTools(forServerID serverID: String) async throws -> [AgentTool] {
+		guard let configuration = configurations.first(where: { $0.id == serverID }) else {
+			throw MultiMCPToolServiceError.unknownTool(serverID)
+		}
+		return try await discoverTools(for: [configuration])
+	}
+
+	private func discoverTools(
+		for selectedConfigurations: [MCPServerConfiguration]
+	) async throws -> [AgentTool] {
 		routes = [:]
 		var aggregatedTools: [AgentTool] = []
 		var discoveredRoutes: [String: MCPToolRoute] = [:]
 
-		for configuration in configurations {
+		for configuration in selectedConfigurations {
 			guard let client = clients[configuration.id] else {
 				continue
 			}

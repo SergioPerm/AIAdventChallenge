@@ -122,6 +122,7 @@ final class Agent: ObservableObject {
 
 		errorText = nil
 		let taskCommand = makeTaskCommand(from: trimmedText)
+		let developerHelpQuestion = makeDeveloperHelpQuestion(from: trimmedText)
 		let userMessage = ChatMessage(
 			role: .user,
 			text: trimmedText,
@@ -130,6 +131,19 @@ final class Agent: ObservableObject {
 		appendAndSave(userMessage)
 
 		if let taskCommand, handleLocalTaskCommand(taskCommand) {
+			return
+		}
+		if trimmedText.lowercased() == "/help" {
+			appendAndSave(ChatMessage(
+				role: .assistant,
+				text: """
+				Developer Assistant searches the indexed README, docs, and project sources, then adds the current Git branch from Project MCP.
+
+				Example:
+				/help Where are MCP servers connected in the macOS app?
+				""",
+				branchID: activeBranchID
+			))
 			return
 		}
 
@@ -147,12 +161,20 @@ final class Agent: ObservableObject {
 		}
 
 		do {
-			let effectiveRAGMode: RAGMode = ragMode == .ollamaRAG
+			let effectiveRAGMode: RAGMode = developerHelpQuestion != nil
+				? .developerAssistant
+				: ragMode == .ollamaRAG
 				? .ollamaRAG
+				: ragMode == .developerAssistant
+				? .developerAssistant
 				: provider == .ollama ? .withoutRAG : ragMode
 			let effectiveSimilarityThreshold = effectiveRAGMode == .ollamaRAG
 				? -1.0
 				: ragSimilarityThreshold
+			let effectiveOllamaOptions = effectiveRAGMode.usesDeveloperProjectContext
+				&& provider == .ollama
+				? OllamaOptimizationProfile.recommendedRAG.settings
+				: ollamaOptions
 			if effectiveRAGMode == .ollamaRAG {
 				print(
 					"[DAY28_RAG] build=2026-07-12-threshold-bypass "
@@ -160,7 +182,11 @@ final class Agent: ObservableObject {
 				)
 			}
 			try updateShortTermSummaryIfNeeded()
-			let requestText = try prepareTaskCommandForModelIfNeeded(taskCommand) ?? trimmedText
+			let requestText = try developerHelpQuestion
+				?? (prepareTaskCommandForModelIfNeeded(taskCommand) ?? trimmedText)
+			let developerContext = effectiveRAGMode.usesDeveloperProjectContext
+				? try await loadDeveloperProjectContext()
+				: ""
 			try saveLongTermMemoryDirectiveIfNeeded(from: requestText)
 			try reloadMemory()
 			var preparationUsage: OpenAIResponse.Usage?
@@ -225,6 +251,7 @@ final class Agent: ObservableObject {
 						? conversationTaskMemory?.promptText ?? ""
 						: "",
 					retrieval.promptBlock,
+					developerContext,
 				]
 				.filter { !$0.isEmpty }
 				.joined(separator: "\n\n")
@@ -238,11 +265,12 @@ final class Agent: ObservableObject {
 					taskMemory: effectiveRAGMode.usesConversationTaskMemory
 						? conversationTaskMemory
 						: nil,
+					developerContext: developerContext,
 					apiKey: key,
 					model: model,
 					provider: provider,
 					ollamaModel: ollamaModel,
-					ollamaOptions: ollamaOptions
+					ollamaOptions: effectiveOllamaOptions
 				)
 				if effectiveRAGMode == .ollamaRAG {
 					print(
@@ -251,9 +279,12 @@ final class Agent: ObservableObject {
 					)
 				}
 				lastGroundedAnswer = grounded.answer
+				let assistantText = developerContext.isEmpty
+					? grounded.answer.renderedText
+					: "\(developerContext)\n\n\(grounded.answer.renderedText)"
 				let assistantMessage = ChatMessage(
 					role: .assistant,
-					text: grounded.answer.renderedText,
+					text: assistantText,
 					branchID: activeBranchID
 				)
 				appendAndSave(assistantMessage)
@@ -276,7 +307,7 @@ final class Agent: ObservableObject {
 				model: model,
 				provider: provider,
 				ollamaModel: ollamaModel,
-				ollamaOptions: ollamaOptions,
+				ollamaOptions: effectiveOllamaOptions,
 				messages: prompt.messages,
 				allowMCPTools: provider == .openAI && effectiveRAGMode == .withoutRAG
 			)
@@ -485,6 +516,66 @@ final class Agent: ObservableObject {
 		} catch {
 			throw AgentToolError.mcpConnectionFailed(error.localizedDescription)
 		}
+	}
+
+	private func loadDeveloperProjectContext() async throws -> String {
+		guard isMCPEnabled, let mcpToolService else {
+			throw AgentToolError.mcpServiceUnavailable
+		}
+
+		let tools: [AgentTool]
+		do {
+			tools = try await mcpToolService.availableTools(forServerID: "project")
+		} catch {
+			throw AgentToolError.mcpConnectionFailed(error.localizedDescription)
+		}
+		let qualifiedName = "project__get_git_branch"
+		guard tools.contains(where: { $0.name == qualifiedName }),
+			let route = await mcpToolService.route(for: qualifiedName)
+		else {
+			throw AgentToolError.unknownTool(qualifiedName)
+		}
+
+		let startedAt = Date()
+		do {
+			let result = try await mcpToolService.callTool(
+				name: qualifiedName,
+				argumentsJSON: "{}"
+			)
+			appendMCPExecutionEvent(
+				round: 1,
+				qualifiedToolName: qualifiedName,
+				route: route,
+				status: .succeeded,
+				startedAt: startedAt
+			)
+			return renderDeveloperProjectContext(result)
+		} catch {
+			appendMCPExecutionEvent(
+				round: 1,
+				qualifiedToolName: qualifiedName,
+				route: route,
+				status: .failed,
+				startedAt: startedAt,
+				errorMessage: error.localizedDescription
+			)
+			throw error
+		}
+	}
+
+	private func renderDeveloperProjectContext(_ result: String) -> String {
+		struct GitBranchPayload: Decodable {
+			let root: String
+			let branch: String
+		}
+
+		if let payload = try? JSONDecoder().decode(
+			GitBranchPayload.self,
+			from: Data(result.utf8)
+		) {
+			return "Project MCP · current Git branch: \(payload.branch)\nRepository: \(payload.root)"
+		}
+		return "Project MCP context:\n\(result)"
 	}
 
 	private func mergedUsage(
@@ -1009,6 +1100,20 @@ final class Agent: ObservableObject {
 			.trimmingCharacters(in: .whitespacesAndNewlines)
 
 		return TaskCommand(name: name, argument: argument)
+	}
+
+	private func makeDeveloperHelpQuestion(from text: String) -> String? {
+		let normalizedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard normalizedText.lowercased().hasPrefix("/help") else {
+			return nil
+		}
+
+		let suffix = normalizedText.dropFirst("/help".count)
+		guard suffix.isEmpty || suffix.first?.isWhitespace == true else {
+			return nil
+		}
+		let question = suffix.trimmingCharacters(in: .whitespacesAndNewlines)
+		return question.isEmpty ? nil : question
 	}
 
 	private func handleLocalTaskCommand(_ command: TaskCommand) -> Bool {

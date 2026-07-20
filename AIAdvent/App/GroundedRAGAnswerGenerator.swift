@@ -17,6 +17,7 @@ struct GroundedRAGAnswerGenerator {
 		similarityThreshold: Double,
 		conversationContext: String = "",
 		taskMemory: ConversationTaskMemory? = nil,
+		developerContext: String = "",
 		apiKey: String,
 		model: AIAdventModel,
 		provider: LLMProvider = .openAI,
@@ -44,19 +45,29 @@ struct GroundedRAGAnswerGenerator {
 			)
 		}
 
-		let initial = try await request(
-			messages: generationMessages(
-				question: question,
-				retrieval: retrieval,
-				conversationContext: conversationContext,
-				taskMemory: taskMemory
-			),
-			apiKey: apiKey,
-			model: model,
-			provider: provider,
-			ollamaModel: ollamaModel,
-			ollamaOptions: ollamaOptions
-		)
+		let initial: RequestResult
+		do {
+			initial = try await request(
+				messages: generationMessages(
+					question: question,
+					retrieval: retrieval,
+					conversationContext: conversationContext,
+					taskMemory: taskMemory,
+					developerContext: developerContext
+				),
+				apiKey: apiKey,
+				model: model,
+				provider: provider,
+				ollamaModel: ollamaModel,
+				ollamaOptions: ollamaOptions
+			)
+		} catch {
+			return failureResult(
+				reason: error.localizedDescription,
+				usage: nil,
+				repairWasRequired: false
+			)
+		}
 		if provider == .ollama {
 			print("[DAY28_RAG] initial-response=\(initial.text.prefix(500))")
 		}
@@ -70,21 +81,31 @@ struct GroundedRAGAnswerGenerator {
 			if provider == .ollama {
 				print("[DAY28_RAG] initial-validation-failed=\(error.localizedDescription)")
 			}
-			let repaired = try await request(
-				messages: repairMessages(
-					question: question,
-					retrieval: retrieval,
-					conversationContext: conversationContext,
-					taskMemory: taskMemory,
-					invalidResponse: initial.text,
-				validationError: error.localizedDescription
-			),
-			apiKey: apiKey,
-			model: model,
-			provider: provider,
-				ollamaModel: ollamaModel,
-				ollamaOptions: ollamaOptions
-			)
+			let repaired: RequestResult
+			do {
+				repaired = try await request(
+					messages: repairMessages(
+						question: question,
+						retrieval: retrieval,
+						conversationContext: conversationContext,
+						taskMemory: taskMemory,
+						developerContext: developerContext,
+						invalidResponse: initial.text,
+						validationError: error.localizedDescription
+					),
+					apiKey: apiKey,
+					model: model,
+					provider: provider,
+					ollamaModel: ollamaModel,
+					ollamaOptions: ollamaOptions
+				)
+			} catch {
+				return failureResult(
+					reason: error.localizedDescription,
+					usage: initial.usage,
+					repairWasRequired: true
+				)
+			}
 			let usage = Self.mergeUsage(initial.usage, repaired.usage)
 			if provider == .ollama {
 				print("[DAY28_RAG] repair-response=\(repaired.text.prefix(500))")
@@ -107,6 +128,7 @@ struct GroundedRAGAnswerGenerator {
 								retrieval: retrieval,
 								conversationContext: conversationContext,
 								taskMemory: taskMemory,
+								developerContext: developerContext,
 								invalidResponse: repaired.text,
 								primaryLabel: "S\(primaryHit.rank ?? primaryHit.candidateRank)"
 							),
@@ -147,7 +169,8 @@ private extension GroundedRAGAnswerGenerator {
 		question: String,
 		retrieval: RAGSearchResponse,
 		conversationContext: String,
-		taskMemory: ConversationTaskMemory?
+		taskMemory: ConversationTaskMemory?,
+		developerContext: String
 	) -> [OpenAIChatMessage] {
 		[
 			OpenAIChatMessage(
@@ -170,6 +193,9 @@ private extension GroundedRAGAnswerGenerator {
 				Recent conversation:
 				\(conversationContext.isEmpty ? "(none)" : conversationContext)
 
+				Project MCP context:
+				\(developerContext.isEmpty ? "(none)" : developerContext)
+
 				\(retrieval.retrievedContextBlock)
 				"""
 			),
@@ -181,6 +207,7 @@ private extension GroundedRAGAnswerGenerator {
 		retrieval: RAGSearchResponse,
 		conversationContext: String,
 		taskMemory: ConversationTaskMemory?,
+		developerContext: String,
 		invalidResponse: String,
 		validationError: String
 	) -> [OpenAIChatMessage] {
@@ -188,7 +215,8 @@ private extension GroundedRAGAnswerGenerator {
 			question: question,
 			retrieval: retrieval,
 			conversationContext: conversationContext,
-			taskMemory: taskMemory
+			taskMemory: taskMemory,
+			developerContext: developerContext
 		) + [
 			OpenAIChatMessage(role: "assistant", content: invalidResponse),
 			OpenAIChatMessage(
@@ -206,6 +234,7 @@ private extension GroundedRAGAnswerGenerator {
 		retrieval: RAGSearchResponse,
 		conversationContext: String,
 		taskMemory: ConversationTaskMemory?,
+		developerContext: String,
 		invalidResponse: String,
 		primaryLabel: String
 	) -> [OpenAIChatMessage] {
@@ -213,7 +242,8 @@ private extension GroundedRAGAnswerGenerator {
 			question: question,
 			retrieval: retrieval,
 			conversationContext: conversationContext,
-			taskMemory: taskMemory
+			taskMemory: taskMemory,
+			developerContext: developerContext
 		) + [
 			OpenAIChatMessage(role: "assistant", content: invalidResponse),
 			OpenAIChatMessage(
@@ -262,6 +292,18 @@ private extension GroundedRAGAnswerGenerator {
 			throw GroundedRAGError.emptyModelResponse
 		}
 		return RequestResult(text: text, usage: response.usage)
+	}
+
+	func failureResult(
+		reason: String,
+		usage: OpenAIResponse.Usage?,
+		repairWasRequired: Bool
+	) -> GroundedRAGGenerationResult {
+		GroundedRAGGenerationResult(
+			answer: .refusal(reason),
+			usage: usage,
+			repairWasRequired: repairWasRequired
+		)
 	}
 
 	static func mergeUsage(

@@ -188,7 +188,7 @@ final class AIAdventRequestViewModel: ObservableObject {
 		switch selectedChatMode {
 			case .day26LocalLLM:
 				selectedProvider = .ollama
-				if ragMode == .ollamaRAG {
+				if ragMode == .ollamaRAG || ragMode == .developerAssistant {
 					ragMode = .withoutRAG
 				}
 			case .day28OllamaRAG:
@@ -199,9 +199,12 @@ final class AIAdventRequestViewModel: ObservableObject {
 					ollamaModel = "day29-qwen3-rag"
 				}
 				ragMode = .ollamaRAG
+			case .day31DeveloperAssistant:
+				selectedProvider = .ollama
+				ragMode = .developerAssistant
 			case .openAI:
 				selectedProvider = .openAI
-				if ragMode == .ollamaRAG {
+				if ragMode == .ollamaRAG || ragMode == .developerAssistant {
 					ragMode = .withoutRAG
 				}
 		}

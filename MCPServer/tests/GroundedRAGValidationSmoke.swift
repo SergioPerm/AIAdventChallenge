@@ -40,6 +40,12 @@ struct GroundedRAGValidationSmoke {
 		precondition(answer.citations[0].chunkID == hit.chunkID)
 		precondition(answer.renderedText.contains("Источники"))
 		precondition(answer.renderedText.contains("Цитаты"))
+		let responseWithRawNewline = """
+		{"answer":"The route
+		preserves the native tool name [S1].","evidence":[{"citation":"S1","quote":"Routes preserve the native tool name."}]}
+		"""
+		let repairedAnswer = try GroundedRAGValidator.validate(responseWithRawNewline, against: retrieval)
+		precondition(repairedAnswer.citations.count == 1)
 		precondition(GroundedRAGValidator.hasSufficientContext(retrieval, similarityThreshold: 0.40))
 		precondition(!GroundedRAGValidator.hasSufficientContext(retrieval, similarityThreshold: 0.80))
 		precondition(!GroundedRAGValidator.hasSufficientContext(response(hits: []), similarityThreshold: 0.40))

@@ -1,4 +1,32 @@
-# AI Advent — День 25: мини-чат с RAG и памятью задачи
+# AI Advent — День 31: ассистент разработчика
+
+## Developer Assistant
+
+В macOS-чате появился отдельный режим **Day 31 — Developer Assistant** и
+команда `/help <вопрос>`. Оба запускают проектный RAG: Indexing MCP ищет ответ по индексированным
+`README.md`, `docs/` и исходникам проекта, а Project MCP добавляет текущую
+Git-ветку. Факты об архитектуре подтверждаются проверяемыми RAG-цитатами.
+
+```text
+/help Где в macOS-приложении подключаются MCP-серверы?
+```
+
+Для демонстрации выберите в поле `Mode` пункт `Day 31 — Developer Assistant`.
+
+Подробности: [`docs/DEVELOPER_ASSISTANT.md`](docs/DEVELOPER_ASSISTANT.md),
+схема MCP: [`docs/PROJECT_CONTEXT_API.md`](docs/PROJECT_CONTEXT_API.md),
+готовый сценарий: [`DAY_31_DEVELOPER_ASSISTANT_SCREENCAST.md`](DAY_31_DEVELOPER_ASSISTANT_SCREENCAST.md).
+
+Запуск Project MCP:
+
+```bash
+cd MCPServer
+.venv/bin/uv run aiadvent-project-mcp
+```
+
+---
+
+# AI Advent — RAG и память задачи
 
 В День 25 macOS-приложение стало многоходовым RAG-чатом, который сохраняет историю, обновляет память текущей задачи и продолжает отвечать по найденным документам с обязательными источниками.
 

@@ -8,6 +8,7 @@ from indexing_mcp_server.server import search_index
 from research_mcp_server.models import SearchResponse
 from research_mcp_server.server import mcp as research_mcp
 from research_mcp_server.server import search
+from project_mcp_server.server import mcp as project_mcp
 from workspace_mcp_server.server import mcp as workspace_mcp
 
 
@@ -17,6 +18,7 @@ async def test_servers_register_independent_tool_sets() -> None:
     document_tools = {tool.name: tool for tool in await documents_mcp.list_tools()}
     workspace_tools = {tool.name: tool for tool in await workspace_mcp.list_tools()}
     indexing_tools = {tool.name: tool for tool in await indexing_mcp.list_tools()}
+    project_tools = {tool.name: tool for tool in await project_mcp.list_tools()}
 
     assert set(research_tools) == {"search"}
     assert set(document_tools) == {"summarize", "compare", "render_report"}
@@ -28,6 +30,7 @@ async def test_servers_register_independent_tool_sets() -> None:
         "list_index_sources",
         "search_index",
     }
+    assert set(project_tools) == {"get_git_branch"}
     assert set(research_tools["search"].inputSchema["required"]) == {"query"}
     assert set(document_tools["compare"].inputSchema["required"]) == {"contents"}
     assert set(document_tools["render_report"].inputSchema["required"]) == {"content"}

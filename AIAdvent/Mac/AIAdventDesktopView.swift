@@ -575,7 +575,7 @@ private extension AIAdventDesktopView {
 
 	var composer: some View {
 		HStack(alignment: .bottom, spacing: 10) {
-			TextField("Message", text: $viewModel.inputText, axis: .vertical)
+			TextField("Message or /help <project question>", text: $viewModel.inputText, axis: .vertical)
 				.textFieldStyle(.plain)
 				.lineLimit(1...6)
 				.padding(.horizontal, 12)
@@ -654,6 +654,9 @@ private extension AIAdventDesktopView {
 		if viewModel.selectedChatMode == .day28OllamaRAG || viewModel.selectedChatMode == .day29OptimizedLocalLLM {
 			return [.ollamaRAG]
 		}
+		if viewModel.selectedChatMode == .day31DeveloperAssistant {
+			return [.developerAssistant]
+		}
 
 		return viewModel.selectedProvider == .ollama
 			? [.withoutRAG]
@@ -669,6 +672,8 @@ private extension AIAdventDesktopView {
 	var activeModeTitle: String {
 		viewModel.selectedChatMode == .day29OptimizedLocalLLM
 			? "Day 29 — Optimized Local LLM"
+			: viewModel.selectedChatMode == .day31DeveloperAssistant
+			? "Day 31 — Developer Assistant"
 			: viewModel.ragMode == .ollamaRAG
 			? viewModel.ragMode.title
 			: viewModel.selectedProvider == .ollama ? "Day 26 — Local LLM" : viewModel.ragMode.title
