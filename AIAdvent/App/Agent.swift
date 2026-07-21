@@ -112,7 +112,8 @@ final class Agent: ObservableObject {
 		ragCandidateK: Int = 12,
 		ragTopK: Int = 4,
 		ragSimilarityThreshold: Double = 0.40,
-		fileAssistantEnabled: Bool = false
+		fileAssistantEnabled: Bool = false,
+		releaseAssistantEnabled: Bool = false
 	) async {
 		let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
 		let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -357,12 +358,19 @@ final class Agent: ObservableObject {
 				additionalUserMessage: taskCommand == nil ? nil : requestText,
 				ragContext: retrieval
 			)
-			let requestMessages = fileAssistantEnabled
-				? makeFileAssistantMessages(from: prompt.messages)
-				: prompt.messages
-			lastPromptPreview = fileAssistantEnabled
-				? "[Day 34 file-assistant policy]\n\(FileAssistantPolicy.instructions)\n\n\(prompt.preview)"
-				: prompt.preview
+			let requestMessages: [OpenAIChatMessage]
+			let specializedPolicyPreview: String?
+			if releaseAssistantEnabled {
+				requestMessages = makeReleaseAssistantMessages(from: prompt.messages)
+				specializedPolicyPreview = "[Day 35 release-readiness policy]\n\(ReleaseAssistantPolicy.instructions)"
+			} else if fileAssistantEnabled {
+				requestMessages = makeFileAssistantMessages(from: prompt.messages)
+				specializedPolicyPreview = "[Day 34 file-assistant policy]\n\(FileAssistantPolicy.instructions)"
+			} else {
+				requestMessages = prompt.messages
+				specializedPolicyPreview = nil
+			}
+			lastPromptPreview = specializedPolicyPreview.map { "\($0)\n\n\(prompt.preview)" } ?? prompt.preview
 			let result = try await executeAgentRequest(
 				apiKey: key,
 				model: model,
@@ -371,7 +379,7 @@ final class Agent: ObservableObject {
 				ollamaOptions: effectiveOllamaOptions,
 				messages: requestMessages,
 				allowMCPTools: provider == .openAI && effectiveRAGMode == .withoutRAG,
-				allowedMCPServerID: fileAssistantEnabled ? "project-files" : nil
+				allowedMCPServerID: releaseAssistantEnabled ? "release-prep" : (fileAssistantEnabled ? "project-files" : nil)
 			)
 			let assistantMessage = ChatMessage(
 				role: .assistant,
@@ -418,12 +426,14 @@ final class Agent: ObservableObject {
 		var requestMessages = initialMessages
 		var accumulatedUsage: OpenAIResponse.Usage?
 		let isFileAssistant = allowedMCPServerID == "project-files"
+		let isReleaseAssistant = allowedMCPServerID == "release-prep"
+		let isSpecializedAssistant = isFileAssistant || isReleaseAssistant
 		let maximumToolRounds = isFileAssistant ? 12 : 8
 		var fileAssistantReadCount = 0
-		var fileAssistantHasWrittenReport = false
+		var specializedAssistantHasWrittenReport = false
 
 		for round in 0...maximumToolRounds {
-			let responseTools = isFileAssistant && fileAssistantHasWrittenReport ? [] : tools
+			let responseTools = isSpecializedAssistant && specializedAssistantHasWrittenReport ? [] : tools
 			let response: OpenAIResponse
 			switch provider {
 				case .openAI:
@@ -529,11 +539,30 @@ final class Agent: ObservableObject {
 				}
 
 				if isFileAssistant, route.nativeToolName == "write_generated_markdown" {
-					fileAssistantHasWrittenReport = true
+					specializedAssistantHasWrittenReport = true
 					requestMessages.append(
 						OpenAIChatMessage(
 							role: "system",
 							content: "Day 34 completion checkpoint: the report has been saved successfully. Do not call any more tools. Return the final Russian summary with examined files, findings, saved path, and diff summary."
+						)
+					)
+				}
+
+				if isReleaseAssistant, route.nativeToolName == "run_release_checks" {
+					requestMessages.append(
+						OpenAIChatMessage(
+							role: "system",
+							content: "Day 35 checkpoint: release facts and fixed checks are now available. Do not repeat collection or checks. Prepare the evidence-based report and call write_release_report next."
+						)
+					)
+				}
+
+				if isReleaseAssistant, route.nativeToolName == "write_release_report" {
+					specializedAssistantHasWrittenReport = true
+					requestMessages.append(
+						OpenAIChatMessage(
+							role: "system",
+							content: "Day 35 completion checkpoint: the release-readiness report was saved. Do not call more tools. Return the final Russian summary with version, check results, risks, report path and diff summary."
 						)
 					)
 				}
@@ -1658,6 +1687,14 @@ final class Agent: ObservableObject {
 			+ Array(messages.dropFirst())
 	}
 
+	private func makeReleaseAssistantMessages(from messages: [OpenAIChatMessage]) -> [OpenAIChatMessage] {
+		guard let system = messages.first else {
+			return [OpenAIChatMessage(role: "system", content: ReleaseAssistantPolicy.instructions)]
+		}
+		return [system, OpenAIChatMessage(role: "system", content: ReleaseAssistantPolicy.instructions)]
+			+ Array(messages.dropFirst())
+	}
+
 	private func reloadProfiles() throws {
 		profiles = try profileRepository.fetchProfiles()
 		activeProfile = try profileRepository.fetchActiveProfile()
@@ -1855,6 +1892,20 @@ private enum FileAssistantPolicy {
 	When the goal asks to prepare, generate, save, or create documentation or a report, call write_generated_markdown with a path strictly below docs/generated/. Its tool result is the authoritative saved path and unified diff. Never attempt to modify source code, configuration, secrets, Git data, dependencies, or files outside docs/generated/.
 
 	Finish in Russian with: files examined, concise findings, saved report path if any, and the diff summary returned by the tool. If the goal does not authorize a write, report findings without calling the write tool.
+	"""
+}
+
+private enum ReleaseAssistantPolicy {
+	static let instructions = """
+	You are the Day 35 Release Readiness Assistant for this local AIAdvent repository. The user asks for a release or demo-preparation goal. You have access only to the Release Prep MCP tools provided in this request.
+
+	Always begin by calling collect_release_context, then call run_release_checks. Treat their structured output as the sole evidence: never invent commits, test results, version numbers, App Store state, signing state or release readiness. After both results are available, prepare a Russian Markdown release-readiness report and call write_release_report. Use the version returned by collect_release_context exactly. Do not repeat collection or checks.
+
+	The report must contain: release version and commit, concise release notes, each check with its status, risks/blockers, a manual publication checklist, and an explicit section "Не проверено автоматически" that says App Store Connect upload, code signing and Xcode archive require separate credentials/tools. A failed check means "требует внимания", not a reason to hide the result.
+
+	Never request or perform Git pushes, tags, App Store uploads, signing, credential access, arbitrary shell commands, source changes or configuration edits. The only allowed write is the generated Markdown report returned by write_release_report.
+
+	Finish in Russian with the version, readiness status, check summary, material risks, saved report path and unified-diff summary.
 	"""
 }
 

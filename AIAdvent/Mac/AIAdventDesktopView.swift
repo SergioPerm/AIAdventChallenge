@@ -298,6 +298,9 @@ private extension AIAdventDesktopView {
 				Text("project files · :8006")
 					.font(.caption.monospaced())
 					.foregroundStyle(.secondary)
+				Text("release prep · :8007")
+					.font(.caption.monospaced())
+					.foregroundStyle(.secondary)
 
 				Text(
 					viewModel.selectedChatMode == .day33UserSupportAssistant
@@ -322,6 +325,17 @@ private extension AIAdventDesktopView {
 						.font(.caption)
 						.textSelection(.enabled)
 					Text("The assistant may write Markdown only to docs/generated/ and returns a unified diff.")
+						.font(.caption2)
+						.foregroundStyle(.secondary)
+				}
+			}
+
+			if viewModel.selectedChatMode == .day35ReleaseReadinessAssistant {
+				Section("Release Readiness Assistant") {
+					Text("Example: Подготовь release package для текущей версии и укажи, что блокирует публикацию.")
+						.font(.caption)
+						.textSelection(.enabled)
+					Text("It collects Git and app-version facts, runs fixed local checks, then writes a report only to docs/generated/.")
 						.font(.caption2)
 						.foregroundStyle(.secondary)
 				}

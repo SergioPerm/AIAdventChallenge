@@ -1,6 +1,6 @@
 # AIAdvent MCP Orchestration and Document Indexing
 
-Seven independent FastMCP servers used by AIAdventMac:
+Eight independent FastMCP servers used by AIAdventMac:
 
 ```text
 OpenAI model
@@ -13,6 +13,7 @@ MultiMCPToolService
     └── Project MCP   :8004
     └── Support CRM MCP :8005
     └── Project File MCP :8006
+    └── Release Prep MCP :8007
 ```
 
 The model chooses tools and their order. Swift only discovers tools, qualifies their names, routes calls to the owning server, and returns results to the model. The Python servers do not call each other and do not contain a hard-coded workflow.
@@ -105,6 +106,12 @@ Project File MCP (Day 34):
 .venv/bin/uv run aiadvent-project-files-mcp
 ```
 
+Release Prep MCP (Day 35):
+
+```bash
+.venv/bin/uv run aiadvent-release-prep-mcp
+```
+
 Endpoints:
 
 | Server | Endpoint | Native tools |
@@ -116,6 +123,7 @@ Endpoints:
 | Project MCP | `http://127.0.0.1:8004/mcp` | `get_git_branch` |
 | Support CRM MCP | `http://127.0.0.1:8005/mcp` | `get_ticket_context`, `list_user_tickets` |
 | Project File MCP | `http://127.0.0.1:8006/mcp` | `list_project_files`, `search_project_text`, `read_project_file`, `write_generated_markdown` |
+| Release Prep MCP | `http://127.0.0.1:8007/mcp` | `collect_release_context`, `run_release_checks`, `write_release_report` |
 
 ## Day 21 document indexing
 

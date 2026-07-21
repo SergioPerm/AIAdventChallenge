@@ -18,6 +18,16 @@ Project File MCP, а при явной просьбе создать отчёт 
 [`DAY_34_PROJECT_FILE_ASSISTANT.md`](DAY_34_PROJECT_FILE_ASSISTANT.md).
 Сценарий записи: [`DAY_34_PROJECT_FILE_ASSISTANT_SCREENCAST.md`](DAY_34_PROJECT_FILE_ASSISTANT_SCREENCAST.md).
 
+## День 35 — подготовка релиза
+
+В macOS-чате появился режим **Day 35 — Release Readiness**. Он собирает
+проверяемое состояние настоящего локального репозитория, запускает фиксированный
+preflight и просит AI подготовить release notes, риски и ручной checklist. Итог
+сохраняется в `docs/generated/` с unified diff; App Store upload, signing и
+archive намеренно остаются ручными шагами. Подробности:
+[`DAY_35_RELEASE_READINESS_ASSISTANT.md`](DAY_35_RELEASE_READINESS_ASSISTANT.md).
+Сценарий записи: [`DAY_35_RELEASE_READINESS_SCREENCAST.md`](DAY_35_RELEASE_READINESS_SCREENCAST.md).
+
 ## Developer Assistant
 
 В macOS-чате появился отдельный режим **Day 31 — Developer Assistant** и
