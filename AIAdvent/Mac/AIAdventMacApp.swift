@@ -121,6 +121,11 @@ private final class AIAdventMacContainer: ObservableObject {
 						title: "Project MCP",
 						endpoint: URL(string: "http://127.0.0.1:8004/mcp")!
 					),
+					MCPServerConfiguration(
+						id: "support",
+						title: "Support CRM MCP",
+						endpoint: URL(string: "http://127.0.0.1:8005/mcp")!
+					),
 				],
 				clientFactory: { configuration in
 					SwiftMCPClientService(endpoint: configuration.endpoint)

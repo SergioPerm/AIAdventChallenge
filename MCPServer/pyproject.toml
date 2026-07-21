@@ -21,6 +21,7 @@ aiadvent-documents-mcp = "documents_mcp_server.server:main"
 aiadvent-workspace-mcp = "workspace_mcp_server.server:main"
 aiadvent-indexing-mcp = "indexing_mcp_server.server:main"
 aiadvent-project-mcp = "project_mcp_server.server:main"
+aiadvent-support-mcp = "support_mcp_server.server:main"
 aiadvent-build-index = "indexing_mcp_server.cli:main"
 
 [project.optional-dependencies]
@@ -36,6 +37,7 @@ packages = [
     "src/workspace_mcp_server",
     "src/indexing_mcp_server",
     "src/project_mcp_server",
+    "src/support_mcp_server",
 ]
 
 [tool.pytest.ini_options]

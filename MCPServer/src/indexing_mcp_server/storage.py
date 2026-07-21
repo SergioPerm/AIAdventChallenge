@@ -324,6 +324,7 @@ class SQLiteIndexStorage:
         strategy: str,
         query_vector: Sequence[float],
         limit: int,
+        source_prefix: str | None = None,
     ) -> list[SimilarityHit]:
         config = self.latest_embedding_config()
         if config is None:
@@ -334,6 +335,11 @@ class SQLiteIndexStorage:
                 f"Query embedding dimension {len(query_vector)} does not match index dimension {dimension}"
             )
 
+        source_filter = ""
+        parameters: list[object] = [run_id, strategy]
+        if source_prefix:
+            source_filter = " AND c.source LIKE ?"
+            parameters.append(f"{source_prefix}%")
         rows = self.connection.execute(
             """
             SELECT c.chunk_id, c.strategy, c.source, c.file_name, c.title, c.section,
@@ -342,8 +348,8 @@ class SQLiteIndexStorage:
             FROM chunks c
             JOIN embeddings e ON e.run_id = c.run_id AND e.chunk_id = c.chunk_id
             WHERE c.run_id = ? AND c.strategy = ?
-            """,
-            (run_id, strategy),
+            """ + source_filter,
+            parameters,
         ).fetchall()
 
         ranked: list[tuple[float, sqlite3.Row]] = []

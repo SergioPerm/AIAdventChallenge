@@ -1,0 +1,14 @@
+[
+  {
+    "id": "USR-001",
+    "support_context": "Uses AIAdvent Desktop on macOS and normally works with the OpenAI provider."
+  },
+  {
+    "id": "USR-002",
+    "support_context": "Uses AIAdvent Desktop with a local Ollama runtime."
+  },
+  {
+    "id": "USR-003",
+    "support_context": "Uses the Document Index window to build local project indexes."
+  }
+]

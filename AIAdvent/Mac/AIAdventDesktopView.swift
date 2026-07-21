@@ -292,10 +292,25 @@ private extension AIAdventDesktopView {
 				Text("indexing · :8003")
 					.font(.caption.monospaced())
 					.foregroundStyle(.secondary)
+				Text("support CRM · :8005")
+					.font(.caption.monospaced())
+					.foregroundStyle(.secondary)
 
-				Text("The model selects tools; the client routes each call to its owning server.")
+				Text(
+					viewModel.selectedChatMode == .day33UserSupportAssistant
+						? "Support mode always loads the selected ticket from Support CRM MCP before grounded retrieval."
+						: "The model selects tools; the client routes each call to its owning server."
+				)
 					.font(.caption)
 					.foregroundStyle(.secondary)
+			}
+
+			if viewModel.selectedChatMode == .day33UserSupportAssistant {
+				Section("Support Assistant") {
+					Text("Use /support <ticket-id> <question>. Example: /support SUP-1003 Почему не проходит авторизация OpenAI?")
+						.font(.caption)
+						.textSelection(.enabled)
+				}
 			}
 			}
 

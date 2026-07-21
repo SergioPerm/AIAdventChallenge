@@ -9,6 +9,7 @@ from research_mcp_server.models import SearchResponse
 from research_mcp_server.server import mcp as research_mcp
 from research_mcp_server.server import search
 from project_mcp_server.server import mcp as project_mcp
+from support_mcp_server.server import mcp as support_mcp
 from workspace_mcp_server.server import mcp as workspace_mcp
 
 
@@ -19,6 +20,7 @@ async def test_servers_register_independent_tool_sets() -> None:
     workspace_tools = {tool.name: tool for tool in await workspace_mcp.list_tools()}
     indexing_tools = {tool.name: tool for tool in await indexing_mcp.list_tools()}
     project_tools = {tool.name: tool for tool in await project_mcp.list_tools()}
+    support_tools = {tool.name: tool for tool in await support_mcp.list_tools()}
 
     assert set(research_tools) == {"search"}
     assert set(document_tools) == {"summarize", "compare", "render_report"}
@@ -34,6 +36,7 @@ async def test_servers_register_independent_tool_sets() -> None:
         "get_git_branch",
         "get_pull_request_review_context",
     }
+    assert set(support_tools) == {"get_ticket_context", "list_user_tickets"}
     assert set(research_tools["search"].inputSchema["required"]) == {"query"}
     assert set(document_tools["compare"].inputSchema["required"]) == {"contents"}
     assert set(document_tools["render_report"].inputSchema["required"]) == {"content"}
@@ -42,6 +45,7 @@ async def test_servers_register_independent_tool_sets() -> None:
     assert set(indexing_tools["build_index"].inputSchema["required"]) == {"corpus_root"}
     assert set(indexing_tools["inspect_chunks"].inputSchema["required"]) == {"strategy"}
     assert set(indexing_tools["search_index"].inputSchema["required"]) == {"question"}
+    assert set(support_tools["get_ticket_context"].inputSchema["required"]) == {"ticket_id"}
 
 
 @pytest.mark.asyncio

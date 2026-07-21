@@ -27,6 +27,9 @@ actor RAGRetrievalClient: RAGRetrievalServicing {
 				"candidate_k": mode.usesEnhancedRetrieval ? normalizedCandidateK : normalizedTopK,
 				"top_k": normalizedTopK,
 				"similarity_threshold": similarityThreshold,
+				"source_prefix": mode.usesSupportTicketContext
+					? "MCPServer/data/support/knowledge_base/"
+					: NSNull(),
 			],
 			options: [.sortedKeys]
 		)

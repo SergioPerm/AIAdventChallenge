@@ -1,0 +1,58 @@
+[
+  {
+    "id": "SUP-1001",
+    "user_id": "USR-002",
+    "subject": "Local RAG does not return an answer",
+    "status": "open",
+    "product_area": "Local RAG",
+    "app_version": "1.0",
+    "environment": "macOS 15 · Ollama",
+    "description": "The user selected Day 28 — Ollama + RAG and received a connection error.",
+    "confirmed_facts": [
+      "The Indexing MCP endpoint on port 8003 was unavailable during the check.",
+      "The user has not rebuilt the document index after moving the project folder."
+    ]
+  },
+  {
+    "id": "SUP-1002",
+    "user_id": "USR-003",
+    "subject": "Document Index has no relevant sources",
+    "status": "open",
+    "product_area": "Document Index",
+    "app_version": "1.0",
+    "environment": "macOS 15 · embeddinggemma",
+    "description": "Search completes but returns chunks from an old corpus.",
+    "confirmed_facts": [
+      "The latest completed index was built before the user changed the corpus root.",
+      "No indexing error was recorded."
+    ]
+  },
+  {
+    "id": "SUP-1003",
+    "user_id": "USR-001",
+    "subject": "OpenAI authorization fails after app restart",
+    "status": "open",
+    "product_area": "OpenAI provider",
+    "app_version": "1.0",
+    "environment": "macOS 15 · OpenAI provider",
+    "description": "The request receives HTTP 401 after restarting AIAdvent.",
+    "confirmed_facts": [
+      "The API key field is empty in the current application session.",
+      "The ticket contains HTTP status 401 from the provider."
+    ]
+  },
+  {
+    "id": "SUP-1004",
+    "user_id": "USR-001",
+    "subject": "OpenAI authorization fails with a saved key",
+    "status": "open",
+    "product_area": "OpenAI provider",
+    "app_version": "1.0",
+    "environment": "macOS 15 · OpenAI provider",
+    "description": "The request receives HTTP 401 although a key was entered in the current session.",
+    "confirmed_facts": [
+      "A non-empty API key was submitted in the current application session.",
+      "The ticket contains HTTP status 401 from the provider."
+    ]
+  }
+]

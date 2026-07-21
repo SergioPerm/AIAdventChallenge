@@ -159,6 +159,14 @@ async def search_index(
     candidate_k: Annotated[int, Field(default=4, ge=1, le=50)] = 4,
     top_k: Annotated[int, Field(default=4, ge=1, le=12)] = 4,
     similarity_threshold: Annotated[float, Field(default=0.40, ge=-1.0, le=1.0)] = 0.40,
+    source_prefix: Annotated[
+        str | None,
+        Field(
+            default=None,
+            max_length=2_000,
+            description="Optional corpus-relative path prefix that restricts retrieval to one knowledge base",
+        ),
+    ] = None,
 ) -> SearchIndexResponse:
     normalized_question = " ".join(question.split())
     if not normalized_question:
@@ -166,6 +174,13 @@ async def search_index(
     normalized_original = " ".join((original_question or question).split())
     if candidate_k < top_k:
         raise ValueError("candidate_k must be greater than or equal to top_k")
+    normalized_source_prefix = None
+    if source_prefix is not None:
+        normalized_source_prefix = source_prefix.strip().replace("\\", "/")
+        if not normalized_source_prefix:
+            raise ValueError("source_prefix cannot be blank when provided")
+        if normalized_source_prefix.startswith("/") or ".." in normalized_source_prefix.split("/"):
+            raise ValueError("source_prefix must be a corpus-relative path")
     database_path = IndexingPipeline().output_directory / "aiadvent-index.sqlite3"
     if not database_path.exists():
         raise ValueError("No document index exists. Build the index before using RAG.")
@@ -191,6 +206,7 @@ async def search_index(
             strategy=strategy,
             query_vector=query_vector,
             limit=candidate_k,
+            source_prefix=normalized_source_prefix,
         )
     if not candidates:
         raise ValueError(f"The latest index has no chunks for strategy '{strategy}'.")

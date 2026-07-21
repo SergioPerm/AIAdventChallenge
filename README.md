@@ -1,5 +1,14 @@
 # AI Advent — День 31: ассистент разработчика
 
+## День 33 — ассистент поддержки пользователей
+
+В macOS-чате появился режим **Day 33 — User Support Assistant**. Команда
+`/support <ticket-id> <вопрос>` получает контекст синтетического обращения через
+read-only Support CRM MCP, ищет инструкции только в support knowledge base и
+возвращает ответ с проверяемыми RAG-источниками. Детали и запуск:
+[`DAY_33_USER_SUPPORT_ASSISTANT.md`](DAY_33_USER_SUPPORT_ASSISTANT.md).
+Сценарий записи: [`DAY_33_USER_SUPPORT_ASSISTANT_SCREENCAST.md`](DAY_33_USER_SUPPORT_ASSISTANT_SCREENCAST.md).
+
 ## Developer Assistant
 
 В macOS-чате появился отдельный режим **Day 31 — Developer Assistant** и

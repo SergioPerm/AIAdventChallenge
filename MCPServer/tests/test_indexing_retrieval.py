@@ -26,6 +26,12 @@ async def test_search_index_embeds_query_with_index_model_and_returns_ranked_hit
         "# Memory\n\nShort term, working, and long term memory layers.",
         encoding="utf-8",
     )
+    support = corpus / "support"
+    support.mkdir()
+    (support / "auth.md").write_text(
+        "# Authorization\n\nHTTP 401 means the submitted credential was not accepted.",
+        encoding="utf-8",
+    )
     await IndexingPipeline(output_directory=output, evaluation_path=tmp_path / "none").build(
         config=BuildConfig(
             corpus_root=corpus,
@@ -105,6 +111,17 @@ async def test_search_index_embeds_query_with_index_model_and_returns_ranked_hit
     assert filtered.post_threshold_count == 0
     assert filtered.filtered_count == filtered.candidate_count
     assert all(item.passed_threshold is False for item in filtered.filtered_out)
+
+    support_only = await search_index(
+        "HTTP 401 authorization credential",
+        strategy="fixed",
+        top_k=1,
+        source_prefix="support/",
+    )
+    assert [hit.source for hit in support_only.hits] == ["support/auth.md"]
+
+    with pytest.raises(ValueError, match="corpus-relative"):
+        await search_index("MCP routing", source_prefix="../support")
 
     with pytest.raises(ValueError, match="candidate_k"):
         await search_index(
