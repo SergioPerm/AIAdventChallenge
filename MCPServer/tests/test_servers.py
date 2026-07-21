@@ -9,6 +9,7 @@ from research_mcp_server.models import SearchResponse
 from research_mcp_server.server import mcp as research_mcp
 from research_mcp_server.server import search
 from project_mcp_server.server import mcp as project_mcp
+from project_files_mcp_server.server import mcp as project_files_mcp
 from support_mcp_server.server import mcp as support_mcp
 from workspace_mcp_server.server import mcp as workspace_mcp
 
@@ -20,6 +21,7 @@ async def test_servers_register_independent_tool_sets() -> None:
     workspace_tools = {tool.name: tool for tool in await workspace_mcp.list_tools()}
     indexing_tools = {tool.name: tool for tool in await indexing_mcp.list_tools()}
     project_tools = {tool.name: tool for tool in await project_mcp.list_tools()}
+    project_file_tools = {tool.name: tool for tool in await project_files_mcp.list_tools()}
     support_tools = {tool.name: tool for tool in await support_mcp.list_tools()}
 
     assert set(research_tools) == {"search"}
@@ -37,6 +39,12 @@ async def test_servers_register_independent_tool_sets() -> None:
         "get_pull_request_review_context",
     }
     assert set(support_tools) == {"get_ticket_context", "list_user_tickets"}
+    assert set(project_file_tools) == {
+        "list_project_files",
+        "search_project_text",
+        "read_project_file",
+        "write_generated_markdown",
+    }
     assert set(research_tools["search"].inputSchema["required"]) == {"query"}
     assert set(document_tools["compare"].inputSchema["required"]) == {"contents"}
     assert set(document_tools["render_report"].inputSchema["required"]) == {"content"}
@@ -46,6 +54,9 @@ async def test_servers_register_independent_tool_sets() -> None:
     assert set(indexing_tools["inspect_chunks"].inputSchema["required"]) == {"strategy"}
     assert set(indexing_tools["search_index"].inputSchema["required"]) == {"question"}
     assert set(support_tools["get_ticket_context"].inputSchema["required"]) == {"ticket_id"}
+    assert set(project_file_tools["search_project_text"].inputSchema["required"]) == {"query"}
+    assert set(project_file_tools["read_project_file"].inputSchema["required"]) == {"path"}
+    assert set(project_file_tools["write_generated_markdown"].inputSchema["required"]) == {"path", "content"}
 
 
 @pytest.mark.asyncio

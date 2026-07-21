@@ -9,6 +9,15 @@ read-only Support CRM MCP, ищет инструкции только в support
 [`DAY_33_USER_SUPPORT_ASSISTANT.md`](DAY_33_USER_SUPPORT_ASSISTANT.md).
 Сценарий записи: [`DAY_33_USER_SUPPORT_ASSISTANT_SCREENCAST.md`](DAY_33_USER_SUPPORT_ASSISTANT_SCREENCAST.md).
 
+## День 34 — ассистент для работы с файлами проекта
+
+В macOS-чате появился режим **Day 34 — Project File Assistant**. Он получает
+цель уровня проекта, самостоятельно ищет и читает подходящие файлы через
+Project File MCP, а при явной просьбе создать отчёт записывает Markdown только
+в `docs/generated/` и показывает unified diff. Подробности:
+[`DAY_34_PROJECT_FILE_ASSISTANT.md`](DAY_34_PROJECT_FILE_ASSISTANT.md).
+Сценарий записи: [`DAY_34_PROJECT_FILE_ASSISTANT_SCREENCAST.md`](DAY_34_PROJECT_FILE_ASSISTANT_SCREENCAST.md).
+
 ## Developer Assistant
 
 В macOS-чате появился отдельный режим **Day 31 — Developer Assistant** и

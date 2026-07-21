@@ -111,7 +111,8 @@ final class Agent: ObservableObject {
 		ragStrategy: RAGChunkStrategy = .fixed,
 		ragCandidateK: Int = 12,
 		ragTopK: Int = 4,
-		ragSimilarityThreshold: Double = 0.40
+		ragSimilarityThreshold: Double = 0.40,
+		fileAssistantEnabled: Bool = false
 	) async {
 		let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
 		let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -356,15 +357,21 @@ final class Agent: ObservableObject {
 				additionalUserMessage: taskCommand == nil ? nil : requestText,
 				ragContext: retrieval
 			)
-			lastPromptPreview = prompt.preview
+			let requestMessages = fileAssistantEnabled
+				? makeFileAssistantMessages(from: prompt.messages)
+				: prompt.messages
+			lastPromptPreview = fileAssistantEnabled
+				? "[Day 34 file-assistant policy]\n\(FileAssistantPolicy.instructions)\n\n\(prompt.preview)"
+				: prompt.preview
 			let result = try await executeAgentRequest(
 				apiKey: key,
 				model: model,
 				provider: provider,
 				ollamaModel: ollamaModel,
 				ollamaOptions: effectiveOllamaOptions,
-				messages: prompt.messages,
-				allowMCPTools: provider == .openAI && effectiveRAGMode == .withoutRAG
+				messages: requestMessages,
+				allowMCPTools: provider == .openAI && effectiveRAGMode == .withoutRAG,
+				allowedMCPServerID: fileAssistantEnabled ? "project-files" : nil
 			)
 			let assistantMessage = ChatMessage(
 				role: .assistant,
@@ -397,14 +404,26 @@ final class Agent: ObservableObject {
 		ollamaModel: String,
 		ollamaOptions: OllamaGenerationOptions?,
 		messages initialMessages: [OpenAIChatMessage],
-		allowMCPTools: Bool = true
+		allowMCPTools: Bool = true,
+		allowedMCPServerID: String? = nil
 	) async throws -> (text: String, usage: OpenAIResponse.Usage?) {
-		let tools = allowMCPTools ? try await loadMCPTools() : []
+		let tools: [AgentTool]
+		if !allowMCPTools {
+			tools = []
+		} else if let allowedMCPServerID {
+			tools = try await loadMCPTools(forServerID: allowedMCPServerID)
+		} else {
+			tools = try await loadMCPTools()
+		}
 		var requestMessages = initialMessages
 		var accumulatedUsage: OpenAIResponse.Usage?
-		let maximumToolRounds = 8
+		let isFileAssistant = allowedMCPServerID == "project-files"
+		let maximumToolRounds = isFileAssistant ? 12 : 8
+		var fileAssistantReadCount = 0
+		var fileAssistantHasWrittenReport = false
 
 		for round in 0...maximumToolRounds {
+			let responseTools = isFileAssistant && fileAssistantHasWrittenReport ? [] : tools
 			let response: OpenAIResponse
 			switch provider {
 				case .openAI:
@@ -413,7 +432,7 @@ final class Agent: ObservableObject {
 							apiKey: apiKey,
 							model: model.rawValue,
 							messages: requestMessages,
-							tools: tools,
+							tools: responseTools,
 							ollamaOptions: ollamaOptions
 						)
 					)
@@ -496,6 +515,28 @@ final class Agent: ObservableObject {
 						content: result
 					)
 				)
+
+				if isFileAssistant, route.nativeToolName == "read_project_file" {
+					fileAssistantReadCount += 1
+					if fileAssistantReadCount == 2 {
+						requestMessages.append(
+							OpenAIChatMessage(
+								role: "system",
+								content: "Day 34 checkpoint: two relevant files have been read. Stop repeating discovery tools. If the user's goal asks for a report or documentation, your next tool call must be write_generated_markdown; otherwise return the final answer now."
+							)
+						)
+					}
+				}
+
+				if isFileAssistant, route.nativeToolName == "write_generated_markdown" {
+					fileAssistantHasWrittenReport = true
+					requestMessages.append(
+						OpenAIChatMessage(
+							role: "system",
+							content: "Day 34 completion checkpoint: the report has been saved successfully. Do not call any more tools. Return the final Russian summary with examined files, findings, saved path, and diff summary."
+						)
+					)
+				}
 			}
 		}
 
@@ -572,6 +613,17 @@ final class Agent: ObservableObject {
 
 		do {
 			return try await mcpToolService.availableTools()
+		} catch {
+			throw AgentToolError.mcpConnectionFailed(error.localizedDescription)
+		}
+	}
+
+	private func loadMCPTools(forServerID serverID: String) async throws -> [AgentTool] {
+		guard isMCPEnabled, let mcpToolService else {
+			throw AgentToolError.mcpServiceUnavailable
+		}
+		do {
+			return try await mcpToolService.availableTools(forServerID: serverID)
 		} catch {
 			throw AgentToolError.mcpConnectionFailed(error.localizedDescription)
 		}
@@ -1598,6 +1650,14 @@ final class Agent: ObservableObject {
 		)
 	}
 
+	private func makeFileAssistantMessages(from messages: [OpenAIChatMessage]) -> [OpenAIChatMessage] {
+		guard let system = messages.first else {
+			return [OpenAIChatMessage(role: "system", content: FileAssistantPolicy.instructions)]
+		}
+		return [system, OpenAIChatMessage(role: "system", content: FileAssistantPolicy.instructions)]
+			+ Array(messages.dropFirst())
+	}
+
 	private func reloadProfiles() throws {
 		profiles = try profileRepository.fetchProfiles()
 		activeProfile = try profileRepository.fetchActiveProfile()
@@ -1784,6 +1844,18 @@ private struct PullRequestReviewCommand {
 			? Self.defaultInstruction
 			: "\(Self.defaultInstruction)\n\nReview focus: \(focus)"
 	}
+}
+
+private enum FileAssistantPolicy {
+	static let instructions = """
+	You are the Day 34 Project File Assistant. The user gives a project-level goal, not file paths. You have access only to the Project File MCP tools provided in this request.
+
+	Before answering a goal, initiate file work yourself: first use one discovery tool (list_project_files or search_project_text), then use at most two focused searches and read at least two relevant files before making a conclusion. Do not invent file contents or paths. Use only tool results as evidence. Once two files have been read, do not return to discovery.
+
+	When the goal asks to prepare, generate, save, or create documentation or a report, call write_generated_markdown with a path strictly below docs/generated/. Its tool result is the authoritative saved path and unified diff. Never attempt to modify source code, configuration, secrets, Git data, dependencies, or files outside docs/generated/.
+
+	Finish in Russian with: files examined, concise findings, saved report path if any, and the diff summary returned by the tool. If the goal does not authorize a write, report findings without calling the write tool.
+	"""
 }
 
 private struct PullRequestReviewContext: Decodable {

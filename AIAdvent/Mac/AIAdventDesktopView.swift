@@ -295,6 +295,9 @@ private extension AIAdventDesktopView {
 				Text("support CRM · :8005")
 					.font(.caption.monospaced())
 					.foregroundStyle(.secondary)
+				Text("project files · :8006")
+					.font(.caption.monospaced())
+					.foregroundStyle(.secondary)
 
 				Text(
 					viewModel.selectedChatMode == .day33UserSupportAssistant
@@ -310,6 +313,17 @@ private extension AIAdventDesktopView {
 					Text("Use /support <ticket-id> <question>. Example: /support SUP-1003 Почему не проходит авторизация OpenAI?")
 						.font(.caption)
 						.textSelection(.enabled)
+				}
+			}
+
+			if viewModel.selectedChatMode == .day34ProjectFileAssistant {
+				Section("Project File Assistant") {
+					Text("Give a goal, not a path. Example: Проверь согласованность MCP-конфигурации и подготовь отчёт.")
+						.font(.caption)
+						.textSelection(.enabled)
+					Text("The assistant may write Markdown only to docs/generated/ and returns a unified diff.")
+						.font(.caption2)
+						.foregroundStyle(.secondary)
 				}
 			}
 			}

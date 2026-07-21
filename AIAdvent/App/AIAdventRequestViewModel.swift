@@ -151,7 +151,8 @@ final class AIAdventRequestViewModel: ObservableObject {
 			ragStrategy: ragStrategy,
 			ragCandidateK: ragCandidateK,
 			ragTopK: ragTopK,
-			ragSimilarityThreshold: ragSimilarityThreshold
+			ragSimilarityThreshold: ragSimilarityThreshold,
+			fileAssistantEnabled: selectedChatMode == .day34ProjectFileAssistant
 		)
 	}
 
@@ -208,6 +209,9 @@ final class AIAdventRequestViewModel: ObservableObject {
 			case .day33UserSupportAssistant:
 				selectedProvider = .openAI
 				ragMode = .supportAssistant
+			case .day34ProjectFileAssistant:
+				selectedProvider = .openAI
+				ragMode = .withoutRAG
 			case .openAI:
 				selectedProvider = .openAI
 				if ragMode == .ollamaRAG || ragMode == .developerAssistant || ragMode == .pullRequestReview || ragMode == .supportAssistant {
